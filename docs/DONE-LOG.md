@@ -3,6 +3,12 @@
 History, newest first. The PR that completes a dispatch adds its entry naming its branch
 (jon-platform ADR-0005 D5). No dispatch reads this file.
 
+## 2026-11-28 — One-tap release from the iPad (`effort/release-on-request`)
+
+- **Result:** `testflight-renew request <app>` queues a release that a second LaunchAgent on the mini runs from the logged-in session, and renewal and release messages now go through the signed TestFlight Notifier app (jon-platform ADR-0012, ADR-0010 Amendment 1). Code is jon-platform #199 (`effort/release-on-request`); this branch, of the same name, carries Galavant's records.
+- **Verification:** jon-platform #199: `bash -n scripts/testflight-renew` and `scripts/tests/testflight-renew.sh` passed under `/bin/bash` and `bash`, with `open`, `osacompile`, and `codesign` stubbed. Here: `check-handoff --strict` passed. No Galavant code changed. Installing on the mini is Jon's gate.
+- **Owed:** release-on-request's device gate, in [device-passes.md](device-passes.md).
+
 ## 2026-11-28 — Backups say which build made them (`effort/backup-variant`)
 
 - **Result:** Galavant backup configurations now stamp the exporting build variant, so TestFlight Galavant rejects development backups while Galavant Dev remains distinguishable.

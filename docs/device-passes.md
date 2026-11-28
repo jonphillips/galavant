@@ -81,6 +81,7 @@ passes when both lack a field.
 - **booking-opens S2:** On Jon’s iPhone TestFlight, enable Booking reminders and allow notifications. Set a dinner’s Booking opens to 35 minutes from now on the iPad. Confirm the alert arrives on iPhone with the app closed within about five minutes, and tapping it opens the trip’s To Book sheet. Mark another future reminder booked and confirm its pending request disappears. Judge whether 30 minutes is the right lead. ([brief](efforts/archive/booking-opens.md))
 - **booking-opens S3:** Import ideas.bookingWindow with cktool, deploy it to Production before the TestFlight build, then on iPad or iPhone re-evaluate the Vail dinners in Chat and check Sweet Basil, another rule-backed dinner, and one dinner without a rule. ([brief](efforts/archive/booking-opens.md))
 - **backup-variant:** Export a backup from Galavant Dev and confirm TestFlight Galavant refuses it; confirm a TestFlight Galavant backup still restores there. ([brief](efforts/archive/backup-variant.md))
+- **release-on-request:** On the mini, run testflight-renew install (jon-platform always-on-mac.md Phase 2 step 8), then notify-test; it should alert Jon's phone (allow any prompt at the mini). From the iPad, use a Shortcuts Run Script Over SSH action with the iPad SSH key to run ~/code/jon-platform/scripts/testflight-renew request galavant. The shortcut should show Started galavant and an iMessage should report a released build. ([brief](efforts/archive/release-on-request.md))
 
 ## Held
 
