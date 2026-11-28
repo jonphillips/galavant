@@ -3,6 +3,12 @@
 History, newest first. The PR that completes a dispatch adds its entry naming its branch
 (jon-platform ADR-0005 D5). No dispatch reads this file.
 
+## 2026-11-28 — One-tap release from the iPad (`effort/release-on-request`)
+
+- **Result:** Records the Galavant companion for merged jon-platform PR #199 (effort/release-on-request) and adds the release request device gate.
+- **Verification:** Ran against 47457dc (pushed to origin/effort/release-on-request). Passed: /Users/jon/code/jon-platform/scripts/check-handoff --strict; xcodebuild -project Galavant.xcodeproj -scheme Galavant -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; swift test --package-path GalavantLibrary --filter DatabaseBackupTests. Failed: none.
+- **Owed:** release-on-request's device gate, in [device-passes.md](device-passes.md).
+
 ## 2026-11-28 — Backups say which build made them (`effort/backup-variant`)
 
 - **Result:** Galavant backup configurations now stamp the exporting build variant, so TestFlight Galavant rejects development backups while Galavant Dev remains distinguishable.

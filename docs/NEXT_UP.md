@@ -1,6 +1,5 @@
-# Next Up — One-tap release from the iPad
+# Next Up — nothing dispatched
 
-**Slices:** effort `release-on-request`
-**Briefs:** [docs/efforts/release-on-request.md](efforts/release-on-request.md)
-**Done when:** per the brief
+Nothing dispatched.
+
 **Owed:** see [device-passes.md](device-passes.md)
