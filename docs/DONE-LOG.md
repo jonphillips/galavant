@@ -5,7 +5,7 @@ History, newest first. The PR that completes a dispatch adds its entry naming it
 
 ## 2026-11-30 — Remote Control restart recovery (`effort/rc-server-clean-restart`)
 
-- **Result:** No Galavant app code changed. The shared implementation landed on jon-platform branch effort/rc-server-clean-restart in PR #202.
+- **Result:** After the mini restarts, `rc-server run` waits out the first 3 minutes after boot and then the network before it starts `claude`, and each launch gets fresh logs. `rc-server status` prints each server's live link and last seen status, and `mac-health` (formerly `tunnel-health`) reports an `already served` conflict to Jon instead of calling it healthy. Code is jon-platform #202 (`effort/rc-server-clean-restart`); this branch, of the same name, carries Galavant's records.
 - **Verification:** Ran against 2f418cc (pushed to origin/effort/rc-server-clean-restart). Passed: swift test --package-path GalavantLibrary; git diff --check. Failed: none. PR #202 records both rc-server test shells, both tunnel-health test shells, and zsh syntax checks passing. Reinstalling the mini agents remains Jon’s step.
 - **Owed:** rc-server-clean-restart's device gate, in [device-passes.md](device-passes.md).
 
