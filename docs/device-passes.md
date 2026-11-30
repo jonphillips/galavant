@@ -82,6 +82,7 @@ passes when both lack a field.
 - **booking-opens S3:** Import ideas.bookingWindow with cktool, deploy it to Production before the TestFlight build, then on iPad or iPhone re-evaluate the Vail dinners in Chat and check Sweet Basil, another rule-backed dinner, and one dinner without a rule. ([brief](efforts/archive/booking-opens.md))
 - **backup-variant:** Export a backup from Galavant Dev and confirm TestFlight Galavant refuses it; confirm a TestFlight Galavant backup still restores there. ([brief](efforts/archive/backup-variant.md))
 - **release-on-request:** On the mini, run testflight-renew install (jon-platform always-on-mac.md Phase 2 step 8), then notify-test; it should alert Jon's phone (allow any prompt at the mini). From the iPad, use a Shortcuts Run Script Over SSH action with the iPad SSH key to run ~/code/jon-platform/scripts/testflight-renew request galavant. The shortcut should show Started galavant and an iMessage should report a released build. ([brief](efforts/archive/release-on-request.md))
+- **rc-server-clean-restart:** On the mini, rerun the rc-server install loop in always-on-mac.md § Starting sessions so all eight plists use the new log paths, then restart the Mac. Within 5 minutes, rc-server status should show all eight servers running with a link and last seen Ready, no err log should contain already served, and the next Mac Health run should report all healthy. Open one server link from the iPad and start a session there. ([brief](efforts/archive/rc-server-clean-restart.md))
 
 ## Held
 
