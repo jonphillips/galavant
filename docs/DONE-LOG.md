@@ -6,7 +6,7 @@ History, newest first. The PR that completes a dispatch adds its entry naming it
 ## 2026-11-30 — Remote Control restart recovery (`effort/rc-server-clean-restart`)
 
 - **Result:** No Galavant app code changed. The shared implementation landed on jon-platform branch effort/rc-server-clean-restart in PR #202.
-- **Verification:** Ran against cf3413a (NOT pushed: no upstream branch). Passed: git diff --check. Failed: none. PR #202 records both rc-server test shells, both tunnel-health test shells, and zsh syntax checks passing. Reinstalling the mini agents remains Jon’s step.
+- **Verification:** Ran against e23cdc7 (pushed to origin/effort/rc-server-clean-restart). Passed: git diff --check. Failed: none. PR #202 records both rc-server test shells, both tunnel-health test shells, and zsh syntax checks passing. Reinstalling the mini agents remains Jon’s step.
 - **Owed:** rc-server-clean-restart's device gate, in [device-passes.md](device-passes.md).
 
 ## 2026-11-28 — One-tap release from the iPad (`effort/release-on-request`)
