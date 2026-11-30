@@ -3,6 +3,12 @@
 History, newest first. The PR that completes a dispatch adds its entry naming its branch
 (jon-platform ADR-0005 D5). No dispatch reads this file.
 
+## 2026-11-30 — Remote Control restart recovery (`effort/rc-server-clean-restart`)
+
+- **Result:** After the mini restarts, `rc-server run` waits out the first 3 minutes after boot and then the network before it starts `claude`, and each launch gets fresh logs. `rc-server status` prints each server's live link and last seen status, and `mac-health` (formerly `tunnel-health`) reports an `already served` conflict to Jon instead of calling it healthy. Code is jon-platform #202 (`effort/rc-server-clean-restart`); this branch, of the same name, carries Galavant's records.
+- **Verification:** Ran against 2f418cc (pushed to origin/effort/rc-server-clean-restart). Passed: swift test --package-path GalavantLibrary; git diff --check. Failed: none. PR #202 records both rc-server test shells, both tunnel-health test shells, and zsh syntax checks passing. Reinstalling the mini agents remains Jon’s step.
+- **Owed:** rc-server-clean-restart's device gate, in [device-passes.md](device-passes.md).
+
 ## 2026-11-28 — One-tap release from the iPad (`effort/release-on-request`)
 
 - **Result:** `testflight-renew request <app>` queues a release that a second LaunchAgent on the mini runs from the logged-in session, and renewal and release messages now go through the signed TestFlight Notifier app (jon-platform ADR-0012, ADR-0010 Amendment 1). Code is jon-platform #199 (`effort/release-on-request`); this branch, of the same name, carries Galavant's records.
