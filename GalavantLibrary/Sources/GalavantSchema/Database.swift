@@ -1,3 +1,4 @@
+import CloudSyncKit
 import Dependencies
 import Foundation
 import IssueReporting
