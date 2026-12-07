@@ -1,6 +1,6 @@
 # Effort — Adopt the shared opening-hours packages
 
-**Status:** Ready · **Summary:** Replace Galavant's own `WeeklyHours`, its parser, and the structured half of
+**Status:** Dispatched · **Summary:** Replace Galavant's own `WeeklyHours`, its parser, and the structured half of
 `HoursExtractor` with jon-platform's `OpeningHoursKit` and `OpeningHoursModel`, lifted from them unchanged for Bright
 Lights M9 (jon-platform #268). No schema, migration, sync-contract, or handoff-contract change.
 
