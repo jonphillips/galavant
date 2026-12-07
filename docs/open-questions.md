@@ -29,6 +29,18 @@ retired `CURRENT_HANDOFF.md` and `ROADMAP.md`'s open items.
 - **Recommendation wording on the seed sheet** (PR 205 review). On "Hand off · Summarize Conversation", the
   door still says to paste "candidate JSON", and the error alert still reads "Can't import recommendations"
   (`RecommendationHandoffSheet.swift`). A small copy fix, both by `session.taskType`.
+- **Published lists, for choosing before a trip, with no "been" score** (Jon, 2026-12-07). Bright Lights builds
+  place lists (its ADR-0011): import a published list such as the NYT 100, every entry a place, and a household
+  score, "31 of 100 been". Galavant wants the import but not the score. We rarely return to a destination, and a
+  place we returned to often would need little of Galavant's planning, so "been" barely matters here; an Idea's
+  `visited` and a stop's done are enough. In Galavant a list ("Eater 38 Copenhagen", "Michelin Lisbon") stocks a
+  region's pool and ranks ideas while choosing. Most of it exists: an entry's rank is an ADR-0015 source
+  evaluation, a batch into the pool follows ADR-0018's `PlaceMatcher` → dedup path, and Evaluate is where the
+  ranking is used. What's new is the list as its own record (title, page, re-import) and the bulk matching of
+  printed places. **Building it is when Galavant adopts Bright Lights' matching decision** (printed place →
+  matched, uncertain, not found) as a shared package, for the list import only. Capture stays on `PlaceMatcher`
+  until it has a reason to move (jon-platform `SEAM-LEDGER.md`, "Deciding that a printed place is an Apple Maps
+  place"). Not scheduled: it needs an ADR and a trip Jon wants a list for.
 
 ### Taste record and region guide (ADR-0053, proposed 2026-11-04)
 
