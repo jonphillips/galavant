@@ -3,6 +3,7 @@ import Foundation
 import LLMClientKit
 import GalavantCapture
 import GalavantSchema
+import OpeningHoursModel
 import Testing
 
 @testable import GalavantPlaces
@@ -58,6 +59,25 @@ import Testing
     #expect(hours == "Wednesday - Saturday 6.30 -11 pm")
   }
 
+  @Test("Structured extraction preserves the page title in shared model text")
+  func structuredKeepsTitle() async {
+    let page = ParsedPage(
+      title: "Restaurant hours",
+      textExcerpt: "Short excerpt",
+      bodyText: "Full page text with Friday dinner hours."
+    )
+    let hours = await withDependencies {
+      $0.modelClient = StubModelClient { request in
+        let prompt = request.messages.last?.text ?? ""
+        #expect(prompt.contains("Title: Restaurant hours\nFull page text with Friday dinner hours."))
+        return ModelResponse(text: #"{"week":[{"day":"friday","status":"open","periods":[{"meal":"dinner"}]}]}"#)
+      }
+    } operation: {
+      await HoursExtractor.liveValue.structured(page)
+    }
+    #expect(hours?[.friday] == .open([ServicePeriod(meal: .dinner)]))
+  }
+
   // MARK: Structured parse (ADR-0029 §3.2)
 
   @Test("Structured parse decodes a weekly schedule with a labeled meal")
@@ -68,7 +88,7 @@ import Testing
         {"day":"monday","status":"closed"}
       ]}
       """
-    let hours = try #require(HoursExtractor.parseStructured(json))
+    let hours = try #require(WeeklyHoursModel.parse(json))
     #expect(hours[.tuesday].serves(.dinner) == true)
     #expect(hours[.tuesday] == .open([ServicePeriod(meal: .dinner, interval: OpenInterval(open: 1080, close: 1320))]))
     #expect(hours[.monday] == .closed)
@@ -79,7 +99,7 @@ import Testing
   @Test("Prose-only meal (dinner only, no times) keeps meal, no fabricated clock")
   func structuredDinnerOnly() throws {
     let json = #"{"week":[{"day":"friday","status":"open","periods":[{"meal":"dinner"}]}]}"#
-    let hours = try #require(HoursExtractor.parseStructured(json))
+    let hours = try #require(WeeklyHoursModel.parse(json))
     #expect(hours[.friday] == .open([ServicePeriod(meal: .dinner)]))
     #expect(hours[.friday].serves(.dinner) == true)
     #expect(hours[.friday].serves(.lunch) == false)
@@ -91,7 +111,7 @@ import Testing
       {"week":[{"day":"saturday","status":"open","periods":[
         {"open":"12:00","close":"14:00"},{"open":"19:00","close":"22:00"}]}]}
       """
-    let hours = try #require(HoursExtractor.parseStructured(json))
+    let hours = try #require(WeeklyHoursModel.parse(json))
     #expect(hours[.saturday].serves(.lunch) == true)
     #expect(hours[.saturday].serves(.dinner) == true)
   }
@@ -99,16 +119,16 @@ import Testing
   @Test("late night wording normalizes to the lateNight meal")
   func structuredLateNight() throws {
     let json = #"{"week":[{"day":"friday","status":"open","periods":[{"meal":"late night"}]}]}"#
-    let hours = try #require(HoursExtractor.parseStructured(json))
+    let hours = try #require(WeeklyHoursModel.parse(json))
     #expect(hours[.friday] == .open([ServicePeriod(meal: .lateNight)]))
   }
 
   @Test("Malformed or empty structured output degrades to nil")
   func structuredMalformed() {
-    #expect(HoursExtractor.parseStructured("no json") == nil)
-    #expect(HoursExtractor.parseStructured(#"{"week": "nope"}"#) == nil)
+    #expect(WeeklyHoursModel.parse("no json") == nil)
+    #expect(WeeklyHoursModel.parse(#"{"week": "nope"}"#) == nil)
     // A week that asserts nothing (all unknown / unrecognized) → nil, not an empty blob.
-    #expect(HoursExtractor.parseStructured(#"{"week":[{"day":"funday","status":"open"}]}"#) == nil)
-    #expect(HoursExtractor.parseStructured(#"{"week":[{"day":"monday","status":"unknown"}]}"#) == nil)
+    #expect(WeeklyHoursModel.parse(#"{"week":[{"day":"funday","status":"open"}]}"#) == nil)
+    #expect(WeeklyHoursModel.parse(#"{"week":[{"day":"monday","status":"unknown"}]}"#) == nil)
   }
 }
