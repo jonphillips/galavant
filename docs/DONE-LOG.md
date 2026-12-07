@@ -3,6 +3,11 @@
 History, newest first. The PR that completes a dispatch adds its entry naming its branch
 (jon-platform ADR-0005 D5). No dispatch reads this file.
 
+## 2026-12-06 — Adopt the shared opening-hours packages (`effort/opening-hours-kit-adoption`)
+
+- **Result:** Moved weekly-hours types, parser, and structured model request to shared packages; preserved encoded values and left string extraction unchanged.
+- **Verification:** Ran against 2d5aaea (pushed to origin/effort/opening-hours-kit-adoption). Passed: xcodebuild -project Galavant.xcodeproj -scheme Galavant -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; xcodebuild build-for-testing -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO; swift test --package-path GalavantMCP; swift test --package-path GalavantLibrary; swiftlint lint --strict. Failed: none.
+
 ## 2026-11-30 — Remote Control restart recovery (`effort/rc-server-clean-restart`)
 
 - **Result:** After the mini restarts, `rc-server run` waits out the first 3 minutes after boot and then the network before it starts `claude`, and each launch gets fresh logs. `rc-server status` prints each server's live link and last seen status, and `mac-health` (formerly `tunnel-health`) reports an `already served` conflict to Jon instead of calling it healthy. Code is jon-platform #202 (`effort/rc-server-clean-restart`); this branch, of the same name, carries Galavant's records.
