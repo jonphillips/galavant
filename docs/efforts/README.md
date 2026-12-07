@@ -16,6 +16,7 @@ folder listing and `DONE-LOG.md` cover it. A parked brief also gets a candidate 
 | --- | --- | --- |
 | [chat-access-export-refresh-adoption.md](chat-access-export-refresh-adoption.md) | jon-platform ADR-0011 | Blocked |
 | [handoff-menu-adoption.md](handoff-menu-adoption.md) | jon-platform `docs/ios/ui-and-platforms.md` § The AI entry point | Blocked |
+| [opening-hours-kit-adoption.md](opening-hours-kit-adoption.md) | jon-platform `EXTRACTION-NOTES.md` (the opening-hours lift) | Ready |
 
 **Authoring a brief:** add its entry here in the same change (index at creation), give it a
 `Status:` + one-line `Summary:` header, and link the ADR it implements. See `docs/README.md`
