@@ -35,6 +35,8 @@ let package = Package(
     // local path. GalavantCloudSync is now a thin facade over it.
     .package(path: "../../jon-platform/packages/CloudSyncKit"),
     .package(path: "../../jon-platform/packages/ChatAccessKit"),
+    .package(path: "../../jon-platform/packages/OpeningHoursKit"),
+    .package(path: "../../jon-platform/packages/OpeningHoursModel"),
     // Declared even though no source here writes `import GRDB`: sqlite-data's
     // `Internal/Exports.swift` `@_exported`-re-exports `Database`,
     // `DatabaseWriter`, `Configuration` and `DatabaseMigrator`, and
@@ -64,6 +66,7 @@ let package = Package(
         .product(name: "LLMHandoffKit", package: "LLMHandoffKit"),
         .product(name: "CloudSyncKit", package: "CloudSyncKit"),
         .product(name: "ChatAccessKit", package: "ChatAccessKit"),
+        .product(name: "OpeningHoursKit", package: "OpeningHoursKit"),
         .product(name: "GRDB", package: "GRDB.swift"),
         .product(name: "SQLiteData", package: "sqlite-data"),
         .product(name: "Dependencies", package: "swift-dependencies"),
@@ -102,6 +105,7 @@ let package = Package(
         .product(name: "GRDB", package: "GRDB.swift"),
         .product(name: "LLMClientKit", package: "LLMClientKit"),
         .product(name: "WebExtractorKit", package: "WebExtractorKit"),
+        .product(name: "OpeningHoursModel", package: "OpeningHoursModel"),
         .product(name: "SQLiteData", package: "sqlite-data"),
         .product(name: "Dependencies", package: "swift-dependencies"),
       ]
@@ -115,6 +119,7 @@ let package = Package(
         .product(name: "LLMClientKit", package: "LLMClientKit"),
         .product(name: "CustomDump", package: "swift-custom-dump"),
         .product(name: "DependenciesTestSupport", package: "swift-dependencies"),
+        .product(name: "OpeningHoursModel", package: "OpeningHoursModel"),
       ]
     ),
     // The pure web-capture parser engine: HTML → ParsedPage. No SwiftUI, no
