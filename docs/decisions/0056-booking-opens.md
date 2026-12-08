@@ -9,7 +9,7 @@ mini. Holds ADR-0001 (no server), ADR-0003 (no ownership flags) and ADR-0004 (th
 *Amended 2026-11-27 (D7–D10): Chat supplies the booking rule, the rule lives on the pool idea, and the scout is
 parked. That adds `ideas.bookingWindow`, a second Production deploy, in the new S3.*
 *Amended 2026-12-07 (D7): a fifth kind, `same_day_months_ahead`, from jon-platform's `BookingWindowKit`
-([`booking-window-kit-adoption`](../efforts/booking-window-kit-adoption.md)). No schema change.*
+([`booking-window-kit-adoption`](../efforts/archive/booking-window-kit-adoption.md)). No schema change.*
 
 Summary: A trip stop gets a nullable **booking opens** moment. The To Book sheet sorts to-book rows into *open now*,
 *opens later* and *needs an opening date*, and the trip header shows how many restaurants need a date. Jon's iPhone

@@ -3,6 +3,11 @@
 History, newest first. The PR that completes a dispatch adds its entry naming its branch
 (jon-platform ADR-0005 D5). No dispatch reads this file.
 
+## 2026-12-07 — Adopt BookingWindowKit (`effort/booking-window-kit-adoption`)
+
+- **Result:** BookingWindowKit now supplies Galavant's booking rules and civil-date types; the same-day monthly opening case flows through Chat and handoffs.
+- **Verification:** Ran against c60939e (pushed to origin/effort/booking-window-kit-adoption). Passed: xcodebuild -project Galavant.xcodeproj -scheme Galavant -destination generic/platform=iOS -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO build; xcodebuild -project Galavant.xcodeproj -scheme Galavant -destination generic/platform=iOS -skipMacroValidation CODE_SIGNING_ALLOWED=NO build; ./scripts/check-drift.sh; xcodebuild build-for-testing -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO; swift test --package-path GalavantMCP; swift test --package-path GalavantLibrary; swiftlint lint --strict; swift test --package-path GalavantLibrary --filter BookingWindowTests. Failed: none.
+
 ## 2026-12-06 — Adopt the shared opening-hours packages (`effort/opening-hours-kit-adoption`)
 
 - **Result:** Moved weekly-hours types, parser, and structured model request to shared packages; preserved encoded values and left string extraction unchanged.
