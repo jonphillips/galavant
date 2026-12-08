@@ -14,6 +14,7 @@ folder listing and `DONE-LOG.md` cover it. A parked brief also gets a candidate 
 
 | Brief | Implements | Status |
 | --- | --- | --- |
+| [booking-window-kit-adoption.md](booking-window-kit-adoption.md) | jon-platform `EXTRACTION-NOTES.md` (BookingWindowKit) | Ready |
 | [chat-access-export-refresh-adoption.md](chat-access-export-refresh-adoption.md) | jon-platform ADR-0011 | Blocked |
 | [handoff-menu-adoption.md](handoff-menu-adoption.md) | jon-platform `docs/ios/ui-and-platforms.md` § The AI entry point | Blocked |
 
