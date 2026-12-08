@@ -8,6 +8,8 @@ mini. Holds ADR-0001 (no server), ADR-0003 (no ownership flags) and ADR-0004 (th
 **Adds one synced column, `tripIdeas.bookingOpensAt`, so S1 owes a Production schema deploy.***
 *Amended 2026-11-27 (D7–D10): Chat supplies the booking rule, the rule lives on the pool idea, and the scout is
 parked. That adds `ideas.bookingWindow`, a second Production deploy, in the new S3.*
+*Amended 2026-12-07 (D7): a fifth kind, `same_day_months_ahead`, from jon-platform's `BookingWindowKit`
+([`booking-window-kit-adoption`](../efforts/booking-window-kit-adoption.md)). No schema change.*
 
 Summary: A trip stop gets a nullable **booking opens** moment. The To Book sheet sorts to-book rows into *open now*,
 *opens later* and *needs an opening date*, and the trip header shows how many restaurants need a date. Jon's iPhone
@@ -238,7 +240,9 @@ for it whenever `book_ahead` is true:
 ```
 
 - `kind` is `days_ahead` (`days`, `release_time`), `monthly` (`day_of_month`, `months_ahead`, `release_time`),
-  `fixed_date` (`date` as yyyy-MM-dd, `release_time`), or `any_time`. These are D5's four `BookingWindowRule` cases.
+  `fixed_date` (`date` as yyyy-MM-dd, `release_time`), `any_time`, or *(added 2026-12-07)* `same_day_months_ahead`
+  (`months_ahead`, `release_time`): the meal's date that many months earlier, clamped to that month's last day. These
+  are `BookingWindowRule`'s cases, now in jon-platform's `BookingWindowKit`.
 - `time_zone` is the restaurant's IANA zone when the source states the release time in local time. `source_url` and
   `quote` are asked for and kept, and the instructions say to omit the object rather than guess.
 - **The model reads the rule, and code computes the date** (D5 holds). Chat isn't asked for the opening moment itself.
