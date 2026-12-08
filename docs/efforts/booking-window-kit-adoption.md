@@ -1,6 +1,6 @@
 # Effort — Adopt BookingWindowKit
 
-**Status:** Ready · **Summary:** Replace Galavant's own `LocalDate`, `LocalTime`, `LocalDateTime`, and
+**Status:** Dispatched · **Summary:** Replace Galavant's own `LocalDate`, `LocalTime`, `LocalDateTime`, and
 `BookingWindowRule` with jon-platform's `BookingWindowKit`, lifted from them for Bright Lights M10 S1 (jon-platform
 #277). Galavant gains the package's new `sameDayMonthsAhead` case and asks Chat for it as a fifth `booking_window`
 kind (ADR-0056 D7, amended 2026-12-07). No schema, migration, or sync change.
