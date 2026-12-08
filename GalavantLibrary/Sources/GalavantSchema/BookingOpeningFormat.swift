@@ -1,4 +1,5 @@
 import Foundation
+import BookingWindowKit
 
 /// The one formatter for a booking opening (ADR-0056 D2), so the To Book sheet, the stop
 /// editor and S2's notification text all say the same thing.
@@ -11,6 +12,7 @@ public enum BookingOpeningFormat {
     switch rule {
     case let .daysAhead(days, releaseTime): phrase = "\(days) \(days == 1 ? "day" : "days") ahead"; time = releaseTime
     case let .monthly(day, months, releaseTime): phrase = "day \(day), \(months) \(months == 1 ? "month" : "months") ahead"; time = releaseTime
+    case let .sameDayMonthsAhead(months, releaseTime): phrase = "same day, \(months) \(months == 1 ? "month" : "months") ahead"; time = releaseTime
     case let .fixedDate(value):
       let formatter = DateFormatter()
       formatter.locale = locale

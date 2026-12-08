@@ -413,6 +413,7 @@ struct RecommendationHandoffTests {
     let cases = [
       #"{"kind":"days_ahead","days":30,"release_time":"09:00","time_zone":"America/Denver","source_url":"https://example.com","quote":"30 days"}"#,
       #"{"kind":"monthly","day_of_month":1,"months_ahead":2,"source_url":"https://example.com","quote":"First of month"}"#,
+      #"{"kind":"same_day_months_ahead","months_ahead":1,"release_time":"09:00","source_url":"https://example.com","quote":"One month to the day"}"#,
       #"{"kind":"fixed_date","date":"2027-02-01","release_time":"10:00","source_url":"https://example.com","quote":"Feb 1"}"#,
       #"{"kind":"any_time","source_url":"https://example.com","quote":"Book now"}"#,
     ]

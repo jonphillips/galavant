@@ -37,6 +37,8 @@ let package = Package(
     .package(path: "../../jon-platform/packages/ChatAccessKit"),
     .package(path: "../../jon-platform/packages/OpeningHoursKit"),
     .package(path: "../../jon-platform/packages/OpeningHoursModel"),
+    // The app-agnostic booking-window rules, lifted from GalavantSchema for reuse.
+    .package(path: "../../jon-platform/packages/BookingWindowKit"),
     // Declared even though no source here writes `import GRDB`: sqlite-data's
     // `Internal/Exports.swift` `@_exported`-re-exports `Database`,
     // `DatabaseWriter`, `Configuration` and `DatabaseMigrator`, and
@@ -67,6 +69,7 @@ let package = Package(
         .product(name: "CloudSyncKit", package: "CloudSyncKit"),
         .product(name: "ChatAccessKit", package: "ChatAccessKit"),
         .product(name: "OpeningHoursKit", package: "OpeningHoursKit"),
+        .product(name: "BookingWindowKit", package: "BookingWindowKit"),
         .product(name: "GRDB", package: "GRDB.swift"),
         .product(name: "SQLiteData", package: "sqlite-data"),
         .product(name: "Dependencies", package: "swift-dependencies"),
