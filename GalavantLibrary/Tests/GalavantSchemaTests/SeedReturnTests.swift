@@ -45,6 +45,15 @@ struct SeedReturnTests {
     #expect(seed.places[1].candidate.bookingWindow == nil)
   }
 
+  @Test func seedPlaceDecodesSameDayMonthsAheadBookingWindow() throws {
+    let seed = try SeedReturn.decode(#"""
+      GV-SEED
+      {"places":[{"name":"Restaurant","booking_window":{"kind":"same_day_months_ahead","months_ahead":2,"release_time":"09:00","source_url":"https://example.com","quote":"Two months to the day"}}]}
+      """#)
+    #expect(seed.places.first?.candidate.bookingWindow?.rule ==
+      .sameDayMonthsAhead(2, releaseTime: LocalTime(hour: 9, minute: 0)))
+  }
+
   @Test func fallsBackToSummaryAndFailsLoudlyForIncompleteSeeds() throws {
     let seed = try SeedReturn.decode("GV-SEED\n{\"summary\":\"A useful summary\",\"places\":[{}]}")
     #expect(seed.narrative == "A useful summary")
