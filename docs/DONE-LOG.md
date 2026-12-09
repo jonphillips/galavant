@@ -3,6 +3,26 @@
 History, newest first. The PR that completes a dispatch adds its entry naming its branch
 (jon-platform ADR-0005 D5). No dispatch reads this file.
 
+## 2026-12-09 — Device passes as a run sheet (`plan/device-pass-run-sheet`)
+
+- **Result:** `device-passes.md` gains a run sheet: every gate, **Older** included, as seven sittings (before you
+  start, the iPad alone, the iPad with ChatGPT, the iPhone, Wendy, the calendar, later), each step naming the gates
+  it serves. The M7 calendar dogfood is written out as steps, with Part 3 E skipped because Day design covers a day's
+  time zone now. Lines that left the gates: **rc-server-clean-restart** passed on the mini's evidence (after the
+  2026-12-08 restart, `rc-server status` shows all eight servers running from the new log paths, no err log contains
+  "already served", Mac Health reads all healthy, and this plan was written in a session served by the `galavant` server). **Chat access
+  setup** is done: the helper is installed, the `galavant` tunnel is live and ready, and `MCP/Exports` has a file from
+  each device; its Refresh check is chat-access S4's. **M4 CloudKit BLOB sync** folds into the M5 gate, which already
+  held its round trip. The Held schema-deploy line becomes **Trips match on every device**, since the deploy is done.
+  The two Held taste-notes lines merge into the Owed one, which had shipped. From **Older**, **Evaluate re-paste
+  flow** and the v2 project-instructions re-copy are superseded by chat-reevaluation's re-paste and 1.3's re-copy.
+  Idea dossier loses its iPad placement check, which Dossier over the map replaced.
+- **Verification:** `cktool` exports of Production and Development on 2026-12-09 match exactly, including
+  `tasteNotes`, `tripIdeas.rationalePriorityList`, `ideas.bookingWindow` and `trips.visitedRolledUpAt`, so the gates'
+  deploy steps are done. TestFlight 0.2.0 (576) is tagged at 92e5c83, `main`'s head. The backup-variant step stops at
+  the restore confirmation: CloudSyncKit checks the file before asking, so a refused Development backup and a
+  TestFlight backup reaching "Restore This Backup?" prove the gate without a live restore. `jon-todo`'s count reads 35.
+
 ## 2026-12-07 — Adopt BookingWindowKit (`effort/booking-window-kit-adoption`)
 
 - **Result:** BookingWindowKit now supplies Galavant's booking rules and civil-date types; the same-day monthly opening case flows through Chat and handoffs.
