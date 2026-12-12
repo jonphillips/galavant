@@ -29,6 +29,12 @@ retired `CURRENT_HANDOFF.md` and `ROADMAP.md`'s open items.
 - **Recommendation wording on the seed sheet** (PR 205 review). On "Hand off · Summarize Conversation", the
   door still says to paste "candidate JSON", and the error alert still reads "Can't import recommendations"
   (`RecommendationHandoffSheet.swift`). A small copy fix, both by `session.taskType`.
+- **Raise SQLiteData from 1.9.0** (architect, 2026-12-12). The app's `Package.resolved` pins sqlite-data 1.9.0, and
+  1.13.0 fixed a delete winning over a re-insert of the same id
+  ([pointfreeco/sqlite-data#418](https://github.com/pointfreeco/sqlite-data/issues/418)), among other sync fixes. The
+  `day-design-writes-in-place` effort removes Galavant's own instance of that pattern, so this isn't urgent, but it's a
+  dependency change with its own risk: read the release notes from 1.9 to current, check what Yes Chef and Bright
+  Lights run, and do it as its own effort with a two-device pass.
 - **Published lists, for choosing before a trip, with no "been" score** (Jon, 2026-12-07). Bright Lights builds
   place lists (its ADR-0011): import a published list such as the NYT 100, every entry a place, and a household
   score, "31 of 100 been". Galavant wants the import but not the score. We rarely return to a destination, and a

@@ -1,12 +1,15 @@
 # Effort — Adopt ChatAccessKit's export refresh
 
-**Status:** Blocked · **Summary:** Replace `ChatExportModel`'s background task, gating, and cancellation with the shared
-export refresh in `ChatAccessKit`, keeping Galavant's export builder. Blocked until Yes Chef's
-`chat-access-export-refresh` Part 1 merges the package. No schema, sync, export-format, or behavior change.
+**Status:** Ready · **Summary:** Replace `ChatExportModel`'s background task, gating, and cancellation with the shared
+export refresh in `ChatAccessKit`, keeping Galavant's export builder. No schema, sync, export-format, or behavior
+change.
 
 **Implements:** jon-platform [ADR-0011](../../../jon-platform/docs/adr/0011-chat-access-export-refresh.md) D4 step 3. The
-kit was lifted from this app's `ChatExportModel`, so adopting it should change nothing a person can see. The architect
-flips this brief to Ready once the package PR merges.
+kit was lifted from this app's `ChatExportModel`, so adopting it should change nothing a person can see. The package
+landed in jon-platform #198 (`ChatAccessExportRefresh`); the architect checked this brief against it on 2026-12-12.
+Use the `build:` initializer, which keeps the 15-minute throttle. The `fingerprintedBuild:` one (ADR-0011
+Amendment 1, jon-platform #270) writes on every background after the library changes; that's a behavior change and
+a separate decision, not this effort.
 
 ## The work
 

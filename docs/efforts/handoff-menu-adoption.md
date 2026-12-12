@@ -1,12 +1,13 @@
 # Effort — Adopt the shared AI menu
 
-**Status:** Blocked · **Summary:** Replace the trip's local AI toolbar menu with the shared `HandoffMenu` from
-jon-platform. Blocked until Yes Chef's `handoff-menu` Part 1 merges the package, and on `hand-off-purposes` here. No schema,
-migration, sync-contract, or handoff-contract change.
+**Status:** Ready · **Summary:** Replace the trip's local AI toolbar menu with the shared `HandoffMenu` from
+jon-platform. No schema, migration, sync-contract, or handoff-contract change.
 
 **Implements:** jon-platform `docs/ios/ui-and-platforms.md` § The AI entry point. That rule is the decision, so there is no
-ADR here. The package work is dispatched from Yes Chef (`docs/efforts/handoff-menu.md`). The architect flips this brief to
-Ready once the package PR merges and `hand-off-purposes` is done.
+ADR here. Both blockers have cleared: `HandoffMenu` is in `LLMHandoffKit`'s `LLMHandoffUI` product, and
+`hand-off-purposes` shipped in #205. The architect checked this brief against the package on 2026-12-12: its
+several-purposes initializer is `HandoffMenu(paste:isAskActive:purposes:)`, and Paste takes no argument, so the
+closure reads `UIPasteboard.general.string` itself, as the Button does today.
 
 ## The work
 
