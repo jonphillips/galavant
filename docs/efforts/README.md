@@ -14,7 +14,6 @@ folder listing and `DONE-LOG.md` cover it. A parked brief also gets a candidate 
 
 | Brief | Implements | Status |
 | --- | --- | --- |
-| [day-design-writes-in-place.md](day-design-writes-in-place.md) | jon-platform `persistence-and-sync.md` § Edits preserve row identity | Dispatched |
 | [chat-access-export-refresh-adoption.md](chat-access-export-refresh-adoption.md) | jon-platform ADR-0011 | Ready |
 | [handoff-menu-adoption.md](handoff-menu-adoption.md) | jon-platform `docs/ios/ui-and-platforms.md` § The AI entry point | Ready |
 

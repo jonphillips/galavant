@@ -104,18 +104,17 @@ extension Trip {
     mapping: [Int: Int], tripID: Trip.ID, notes: [TripDayNote],
     timeZones: [TripDayTimeZone], in db: Database
   ) throws {
-    let movedNotes = notes.filter { mapping[$0.dayNumber] != nil }
-    for note in movedNotes { try TripDayNote.find(note.id).delete().execute(db) }
-    for note in movedNotes {
-      guard let day = mapping[note.dayNumber] else { continue }
-      try TripDayNote.set(note.note, forTrip: tripID, day: day, in: db)
-    }
-
-    let movedZones = timeZones.filter { mapping[$0.dayNumber] != nil }
-    for zone in movedZones { try TripDayTimeZone.find(zone.id).delete().execute(db) }
-    for zone in movedZones {
-      guard let day = mapping[zone.dayNumber], let identifier = zone.timeZoneIdentifier else { continue }
-      try TripDayTimeZone.set(identifier, forTrip: tripID, day: day, in: db)
+    // No unique index on (tripID, dayNumber): a synced duplicate must not trap the move.
+    let notesByDay = Dictionary(
+      notes.map { ($0.dayNumber, $0) }, uniquingKeysWith: { first, _ in first })
+    let timeZonesByDay = Dictionary(
+      timeZones.map { ($0.dayNumber, $0) }, uniquingKeysWith: { first, _ in first })
+    for (sourceDay, destinationDay) in mapping {
+      try TripDayNote.set(
+        notesByDay[sourceDay]?.note ?? "", forTrip: tripID, day: destinationDay, in: db)
+      try TripDayTimeZone.set(
+        timeZonesByDay[sourceDay]?.timeZoneIdentifier,
+        forTrip: tripID, day: destinationDay, in: db)
     }
   }
 }
