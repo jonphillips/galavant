@@ -15,6 +15,10 @@ retired `CURRENT_HANDOFF.md` and `ROADMAP.md`'s open items.
   submission opens (spring 2027). Galavant has no App Intents today, so nothing here is cheap. The natural first
   tool mirrors the `create_idea` MCP tool: "add that ramen place to Galavant ideas." It needs a new intent and a
   write path. Before building it, check that both Jon and his wife are internal testers, or that it has shipped publicly.
+- **Does chat keep direct `create_idea` authority?** (Jon's decision; was the "bounded-intelligence gate" in
+  `device-passes.md` until 2026-12-12.) `docs/milestones/archive/M6-EXECUTION.md` asks whether in-app chat and the MCP
+  `create_idea` tool should keep writing ideas straight into the pool, or stage them for review as Chat Access returns
+  do (ADR-0052). Nothing is blocked on it; decide from use.
 - **Galavant's own accent.** Galavant and Cockpit's chrome both read as system blue, so the family
   doesn't look deliberate (2026-10-31 review). Picking Galavant's accent belongs to its foundation slice
   (jon-platform `ui-and-platforms.md` § Visual craft), not to a polish effort. Jon's call.

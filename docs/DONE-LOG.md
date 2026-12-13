@@ -3,6 +3,31 @@
 History, newest first. The PR that completes a dispatch adds its entry naming its branch
 (jon-platform ADR-0005 D5). No dispatch reads this file.
 
+## 2026-12-12 — Device passes pruned by the triage (`plan/device-pass-triage`)
+
+- **Result:** `device-passes.md` goes from 35 owed plus 14 older to 11, applying jon-platform's
+  `docs/reviews/2026-12-12-device-pass-triage.md` (Galavant section) under `agent-collaboration.md` § Device gates.
+  **Kept (risk):** M5, sync failure status, iCloud identity readings, launch-lock (device half), one folded Chat
+  access pass (chat-access S2–S4, hand-off-purposes, Chat also said), plan snapshot, guide-slot-filling (data half),
+  booking-opens S2, backup-variant, trips match, and M7 calendar dogfood (moved up from Older; ADR-0034 waits on it).
+  **Replaced:** stay-tap-freeze and itinerary-scroll-freeze by plan-snapshot; guide-dossier-panel by
+  ideas-map-and-guide; rank-list-label's list names by guide-list-filter. **Lapsed (feel, covered by daily use):**
+  planning chrome alignment, stay-grouped day lens, Visited roll-up, idea-dossier, region-guide, guide-trip-lens, day
+  design, trip-rationale-fields, ideas-map-and-guide, route-ideas, chat-reevaluation, guide-deliberation,
+  guide-list-filter, taste-notes (its sync is in the M5 pass); their judge questions went to Jon as one message.
+  **Setup done:** booking-opens S3 and rank-list-label were schema deploys, and the 2026-12-09 `cktool` export shows
+  `ideas.bookingWindow` and `tripIdeas.rationalePriorityList` on Production. **Retired:** release-on-request (a
+  jon-platform mini step; the mini's release log shows iPad requests releasing builds, 576 among them), the 13
+  remaining **Older** lines, and **day-reorder** whole. The triage kept its "export the itinerary" step, but the
+  calendar export has no entry point in the app (ADR-0034 demoted it; nothing calls `CalendarExportClient`), so the
+  step can't be run, and the export identity following the stop is covered by day-reorder's tests. The
+  bounded-intelligence gate is a decision, so it moved to `open-questions.md`. The chat helper reinstall moved under
+  **Held** as an ops step. The run sheet is rewritten as four sittings.
+- **Verification:** the architect ran launch-lock's files half: `testflight --feedback` on 2026-12-12 has no tester
+  feedback and no crash report since 2026-11-08 (those four were the itinerary freeze plan-snapshot fixed). It names
+  no termination codes, so the `busy`/`suspended` count isn't readable from files and is dropped. `jon-todo`'s
+  count reads 11.
+
 ## 2026-12-09 — Device passes as a run sheet (`plan/device-pass-run-sheet`)
 
 - **Result:** `device-passes.md` gains a run sheet: every gate, **Older** included, as seven sittings (before you
