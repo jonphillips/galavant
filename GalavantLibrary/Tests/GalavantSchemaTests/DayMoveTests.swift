@@ -227,6 +227,21 @@ struct TripMoveDayDatabaseTests {
     #expect(remaining.map(\.dayNumber) == [2])
     #expect(remaining.map(\.note) == ["Keep on day three"])
   }
+
+  @Test("A synced duplicate design row on one day doesn't stop a move")
+  func moveToleratesDuplicateDayRows() async throws {
+    let zones = try await database.write { db -> [TripDayTimeZone] in
+      let trip = try Trip.create(name: "France", lengthInDays: 3, in: db)
+      try TripDayTimeZone.set("Europe/Paris", forTrip: trip.id, day: 1, in: db)
+      try TripDayTimeZone.insert {
+        TripDayTimeZone.Draft(TripDayTimeZone(
+          id: UUID(), tripID: trip.id, dayNumber: 1, timeZoneIdentifier: "Europe/Paris"))
+      }.execute(db)
+      try Trip.moveDay(DayMove(from: 1, to: 3), tripID: trip.id, now: date(2027, 1, 1), in: db)
+      return try TripDayTimeZone.where { $0.tripID.eq(trip.id) && $0.dayNumber.eq(3) }.fetchAll(db)
+    }
+    #expect(zones.map(\.timeZoneIdentifier) == ["Europe/Paris"])
+  }
 }
 
 @Suite(.dependencies { try $0.bootstrapDatabase() })

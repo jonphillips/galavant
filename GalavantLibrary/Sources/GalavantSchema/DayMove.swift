@@ -104,11 +104,12 @@ extension Trip {
     mapping: [Int: Int], tripID: Trip.ID, notes: [TripDayNote],
     timeZones: [TripDayTimeZone], in db: Database
   ) throws {
-    let sourceDayByDestination = Dictionary(uniqueKeysWithValues: mapping.map { ($1, $0) })
-    let notesByDay = Dictionary(uniqueKeysWithValues: notes.map { ($0.dayNumber, $0) })
-    let timeZonesByDay = Dictionary(uniqueKeysWithValues: timeZones.map { ($0.dayNumber, $0) })
-    for destinationDay in mapping.keys {
-      guard let sourceDay = sourceDayByDestination[destinationDay] else { continue }
+    // No unique index on (tripID, dayNumber): a synced duplicate must not trap the move.
+    let notesByDay = Dictionary(
+      notes.map { ($0.dayNumber, $0) }, uniquingKeysWith: { first, _ in first })
+    let timeZonesByDay = Dictionary(
+      timeZones.map { ($0.dayNumber, $0) }, uniquingKeysWith: { first, _ in first })
+    for (sourceDay, destinationDay) in mapping {
       try TripDayNote.set(
         notesByDay[sourceDay]?.note ?? "", forTrip: tripID, day: destinationDay, in: db)
       try TripDayTimeZone.set(
