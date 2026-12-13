@@ -64,7 +64,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
       application: application,
       startSync: { _ = await GalavantCloudSync.startIfManuallyEnabled() }
     )
-    chatExportModel = ChatExportModel(application: application)
+    chatExportModel = ChatExportModel()
     UNUserNotificationCenter.current().delegate = self
     return true
   }

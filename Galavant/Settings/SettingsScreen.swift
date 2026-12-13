@@ -61,7 +61,7 @@ struct SettingsScreen: View {
             LabeledContent("Size", value: ByteCountFormatter.string(fromByteCount: Int64(lastExport.size), countStyle: .file))
           }
           Button {
-            chatExport.refresh()
+            Task { await chatExport.refresh() }
           } label: {
             if chatExport.isRefreshing { ProgressView("Refreshing…") }
             else { Text("Refresh") }
