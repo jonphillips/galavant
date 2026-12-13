@@ -29,10 +29,7 @@ enum Icon {
   case browser        // the in-app web browser section (ADR-0023)
   case aiOnDevice     // on-device (private) AI tier
   case aiFrontier     // frontier (networked, BYO-key) AI tier
-  case ai             // AI menu
-  case askNow         // open context-aware chat
   case recommend      // external recommendation handoff (ADR-0036)
-  case handoff        // open the recommendation handoff menu
   case paste          // paste text from the clipboard
   case journey        // whole-trip anticipation surface
   case alternatives   // an itinerary slot with interchangeable options (ADR-0035)
@@ -125,10 +122,7 @@ enum Icon {
     case .tag: "tag"
     case .travelParty: "person.2"
     case .emptyPool: "tray"
-    case .ai: "sparkles"
-    case .askNow: "text.bubble.badge.sparkles"
     case .recommend: "sparkles"
-    case .handoff: "sparkles.square.filled.on.square"
     case .paste: "doc.on.clipboard"
     case .journey: "map"
     case .alternatives: "arrow.triangle.2.circlepath"

@@ -1,5 +1,6 @@
 import GalavantChat
 import GalavantSchema
+import LLMHandoffUI
 import SwiftUI
 import SwiftUINavigation
 import UIKit
@@ -141,25 +142,11 @@ struct TripPlanningView: View {
               systemImage: "clock.arrow.trianglehead.2.counterclockwise.rotate.90")
           }
         }
-        Menu {
-          Menu {
-            Button("Get Recommendations", action: model.startRecommendationHandoff)
-            Button("Summarize Conversation", action: model.startSeedHandoff)
-          } label: {
-            Icon.handoff.label("Hand off")
-          }
-          Button {
-            model.pasteButtonTapped(UIPasteboard.general.string)
-          } label: {
-            Icon.paste.label("Paste")
-          }
-          Button {
-            showingChat.toggle()
-          } label: {
-            Label("Ask now", systemImage: showingChat ? Icon.checkmark.systemName : Icon.askNow.systemName)
-          }
-        } label: {
-          Icon.ai.label("AI")
+        HandoffMenu(paste: {
+          model.pasteButtonTapped(UIPasteboard.general.string)
+        }, isAskActive: $showingChat) {
+          Button("Get Recommendations", action: model.startRecommendationHandoff)
+          Button("Summarize Conversation", action: model.startSeedHandoff)
         }
       }
     }
