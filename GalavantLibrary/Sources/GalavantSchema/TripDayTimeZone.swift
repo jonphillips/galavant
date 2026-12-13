@@ -33,11 +33,21 @@ public struct TripDayTimeZone: Identifiable, Equatable, Sendable {
   public static func set(
     _ timeZoneIdentifier: String?, forTrip tripID: Trip.ID, day: DayNumber, in db: Database
   ) throws {
-    try Self.where { $0.tripID.eq(tripID) && $0.dayNumber.eq(day) }.delete().execute(db)
-    guard let timeZoneIdentifier else { return }
-    try Self.upsert {
-      Self.Draft(Self(
-        tripID: tripID, dayNumber: day, timeZoneIdentifier: timeZoneIdentifier))
-    }.execute(db)
+    let predicate = Self.where { $0.tripID.eq(tripID) && $0.dayNumber.eq(day) }
+    let existing = try predicate.fetchOne(db)
+    guard existing?.timeZoneIdentifier != timeZoneIdentifier else { return }
+    guard let timeZoneIdentifier else {
+      try predicate.delete().execute(db)
+      return
+    }
+    if let existing {
+      try Self.find(existing.id)
+        .update { $0.timeZoneIdentifier = #bind(timeZoneIdentifier) }.execute(db)
+    } else {
+      try Self.insert {
+        Self.Draft(Self(
+          tripID: tripID, dayNumber: day, timeZoneIdentifier: timeZoneIdentifier))
+      }.execute(db)
+    }
   }
 }

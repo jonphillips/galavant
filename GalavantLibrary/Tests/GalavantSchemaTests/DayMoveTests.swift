@@ -80,11 +80,12 @@ import Testing
 struct TripMoveDayDatabaseTests {
   @Dependency(\.defaultDatabase) var database
 
-  @Test("Moving a day carries stops and design rows, regenerates derived ids, and leaves stays alone")
+  @Test("Moving a day carries stops and design rows, keeps derived ids, and leaves stays alone")
   func moveCarriesDayData() async throws {
     let zonesByDay = [1: "Europe/Paris", 2: "Europe/London", 3: "Europe/Rome", 4: "Europe/Madrid"]
     let result = try await database.write { db -> (
-      Trip.ID, [TripIdea], [TripDayNote], [TripDayTimeZone], [TripDayRegion], TripStay, [Int: UUID]
+      Trip.ID, [TripIdea], [TripDayNote], [TripDayTimeZone], [TripDayRegion], TripStay,
+      [Int: UUID], [String]
     ) in
       let trip = try Trip.create(name: "France", lengthInDays: 4, in: db)
       var stops: [TripIdea] = []
@@ -106,6 +107,7 @@ struct TripMoveDayDatabaseTests {
         id: UUID(), tripID: trip.id, title: "Hotel", checkInDay: 1, checkOutDay: 3)
       try TripStay.insert { TripStay.Draft(stay) }.execute(db)
 
+      try installDayDesignDeleteTracking(in: db)
       try Trip.moveDay(DayMove(from: 1, to: 3), tripID: trip.id, now: date(2027, 1, 1), in: db)
       return (
         trip.id,
@@ -114,10 +116,12 @@ struct TripMoveDayDatabaseTests {
         try TripDayTimeZone.where { $0.tripID.eq(trip.id) }.fetchAll(db),
         try TripDayRegion.where { $0.tripID.eq(trip.id) }.fetchAll(db),
         try TripStay.find(stay.id).fetchOne(db)!,
-        Dictionary(uniqueKeysWithValues: assignments.map { ($0.dayNumber, $0.regionID) })
+        Dictionary(uniqueKeysWithValues: assignments.map { ($0.dayNumber, $0.regionID) }),
+        try dayDesignDeleteIDs(in: db)
       )
     }
-    let (tripID, stops, notes, zones, regions, stay, originalRegions) = result
+    let (tripID, stops, notes, zones, regions, stay, originalRegions, deletedIDs) = result
+    #expect(deletedIDs.isEmpty)
     #expect(Dictionary(uniqueKeysWithValues: stops.map { ($0.inlineTitle!, $0.dayNumber!) }) == [
       "Stop 1": 3, "Stop 2": 1, "Stop 3": 2, "Stop 4": 4
     ])
@@ -204,6 +208,67 @@ struct TripMoveDayDatabaseTests {
     #expect(unchanged.0 == originalStops)
     #expect(unchanged.1 == originalNotes)
   }
+
+  @Test("Moving empty design content onto a populated day deletes only that day's note")
+  func moveClearsDestinationWhenSourceHasNoNote() async throws {
+    let (tripID, deletedIDs) = try await database.write { db -> (Trip.ID, [String]) in
+      let trip = try Trip.create(name: "France", lengthInDays: 3, in: db)
+      try TripDayNote.set("Keep on day three", forTrip: trip.id, day: 3, in: db)
+      try installDayDesignDeleteTracking(in: db)
+      try Trip.moveDay(DayMove(from: 1, to: 3), tripID: trip.id, now: date(2027, 1, 1), in: db)
+      return (trip.id, try dayDesignDeleteIDs(in: db))
+    }
+    #expect(deletedIDs == [
+      "tripDayNotes:\(TripDayNote.id(tripID: tripID, day: 3).uuidString.lowercased())"
+    ])
+    let remaining = try await database.read { db in
+      try TripDayNote.where { $0.tripID.eq(tripID) }.fetchAll(db)
+    }
+    #expect(remaining.map(\.dayNumber) == [2])
+    #expect(remaining.map(\.note) == ["Keep on day three"])
+  }
+}
+
+@Suite(.dependencies { try $0.bootstrapDatabase() })
+struct TripDayDesignWriteInPlaceTests {
+  @Dependency(\.defaultDatabase) var database
+
+  @Test("Changing day notes and zones preserves rows; clearing deletes only the cleared day")
+  func settersPreserveExistingRows() async throws {
+    let result = try await database.write { db -> ([String], [String], UUID, UUID) in
+      let trip = try Trip.create(name: "Burgundy", lengthInDays: 2, in: db)
+      try TripDayNote.set("Old note", forTrip: trip.id, day: 1, in: db)
+      try TripDayNote.set("Other note", forTrip: trip.id, day: 2, in: db)
+      try TripDayTimeZone.set("Europe/Paris", forTrip: trip.id, day: 1, in: db)
+      try TripDayTimeZone.set("Europe/Rome", forTrip: trip.id, day: 2, in: db)
+      try installDayDesignDeleteTracking(in: db)
+
+      try TripDayNote.set("New note", forTrip: trip.id, day: 1, in: db)
+      try TripDayTimeZone.set("Europe/London", forTrip: trip.id, day: 1, in: db)
+      let changedDeletes = try dayDesignDeleteIDs(in: db)
+
+      try TripDayNote.set("  ", forTrip: trip.id, day: 1, in: db)
+      try TripDayTimeZone.set(nil, forTrip: trip.id, day: 1, in: db)
+      let clearedDeletes = try dayDesignDeleteIDs(in: db)
+      return (
+        changedDeletes, clearedDeletes,
+        TripDayNote.id(tripID: trip.id, day: 1),
+        TripDayTimeZone(tripID: trip.id, dayNumber: 1, timeZoneIdentifier: "Europe/Paris").id)
+    }
+    #expect(result.0.isEmpty)
+    #expect(result.1.sorted() == [
+      "tripDayNotes:\(result.2.uuidString.lowercased())",
+      "tripDayTimeZones:\(result.3.uuidString.lowercased())"
+    ].sorted())
+    let remaining = try await database.read { db in
+      (
+        try TripDayNote.where { $0.dayNumber.eq(2) }.fetchAll(db),
+        try TripDayTimeZone.where { $0.dayNumber.eq(2) }.fetchAll(db)
+      )
+    }
+    #expect(remaining.0.map(\.note) == ["Other note"])
+    #expect(remaining.1.map(\.timeZoneIdentifier) == ["Europe/Rome"])
+  }
 }
 
 private func stop(
@@ -221,4 +286,25 @@ private func date(_ year: Int, _ month: Int, _ day: Int) -> Date {
   var calendar = Calendar(identifier: .gregorian)
   calendar.timeZone = TimeZone(secondsFromGMT: 0)!
   return calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12))!
+}
+
+private func installDayDesignDeleteTracking(in db: Database) throws {
+  try db.execute(sql: "CREATE TEMP TABLE IF NOT EXISTS dayDesignDeleteLog (tableName TEXT NOT NULL, rowID TEXT NOT NULL)")
+  try db.execute(sql: "DELETE FROM temp.dayDesignDeleteLog")
+  for table in ["tripDayNotes", "tripDayTimeZones"] {
+    try db.execute(sql: "DROP TRIGGER IF EXISTS temp.record_\(table)_delete")
+    try db.execute(sql: """
+      CREATE TEMP TRIGGER record_\(table)_delete AFTER DELETE ON main."\(table)"
+      BEGIN
+        INSERT INTO dayDesignDeleteLog (tableName, rowID) VALUES ('\(table)', OLD.id);
+      END
+      """)
+  }
+}
+
+private func dayDesignDeleteIDs(in db: Database) throws -> [String] {
+  try #sql(
+    "SELECT \"tableName\" || ':' || lower(\"rowID\") FROM temp.\"dayDesignDeleteLog\" ORDER BY 1",
+    as: String.self
+  ).fetchAll(db)
 }
