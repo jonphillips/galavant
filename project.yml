@@ -128,6 +128,8 @@ targets:
         product: LLMClientKit
       - package: LLMHandoffKit
         product: LLMHandoffKit
+      - package: LLMHandoffKit
+        product: LLMHandoffUI
       - package: CloudSyncKit
         product: CloudSyncKit
       - package: ChatAccessKit

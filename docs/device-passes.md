@@ -48,6 +48,7 @@ passes when both lack a field.
   [`M7-DOGFOOD.md`](milestones/archive/M7-DOGFOOD.md) Parts 1–3, without Part 3 E). When it passes, ADR-0034 flips
   to accepted.
 - **day-design-writes-in-place:** On TestFlight, use an iPad and the other phone with a scratch trip of five dated days: set a summary on every day and zones on days 2 and 4 on iPad → both appear on phone; drag day 1 to day 4 → summaries and zones follow the same content on phone; change one summary and clear another → both changes appear on phone; open Settings → Sync on both → Up to date and zero not-applied records; compare every summary and time zone for Eastern France and Bavaria/Dolomites on both devices → report any differences. ([brief](efforts/archive/day-design-writes-in-place.md))
+- **handoff-menu-adoption:** TestFlight, iPad then iPhone, on a trip: Open the AI menu → it shows AI with sparkles and the other trailing toolbar items remain. Open Hand off → both Get Recommendations and Summarize Conversation appear. Tap Ask now → chat opens and the item shows a checkmark; tap it again → chat closes. ([brief](efforts/archive/handoff-menu-adoption.md))
 
 ## Held
 

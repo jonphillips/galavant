@@ -3,6 +3,12 @@
 History, newest first. The PR that completes a dispatch adds its entry naming its branch
 (jon-platform ADR-0005 D5). No dispatch reads this file.
 
+## 2026-12-13 — Adopt the shared AI menu (`effort/handoff-menu-adoption`)
+
+- **Result:** Replaced the trip's local AI toolbar menu with LLMHandoffUI's shared menu, preserving both handoff purposes and paste routing. Ask now now uses the shared Toggle bound to chat state.
+- **Verification:** Ran against 7619964 (pushed to origin/effort/handoff-menu-adoption). Passed: xcodebuild build-for-testing -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO; swift test --package-path GalavantMCP; swift test --package-path GalavantLibrary; swiftlint lint --strict. Failed: none. SwiftLint and all package test suites passed; GalavantUITests compiled and linked but did not run.
+- **Owed:** handoff-menu-adoption's device gate, in [device-passes.md](device-passes.md).
+
 ## 2026-12-13 — Adopt ChatAccessKit's export refresh (`effort/chat-access-export-refresh-adoption`)
 
 - **Result:** Moved Galavant's export refresh lifecycle, background task assertion, cancellation, and outcome state into ChatAccessKit. Kept the Galavant export rows and builder, app-owned background notification hook, and existing Settings wording; reduced app coverage to an injected-folder format check.

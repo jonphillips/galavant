@@ -1,6 +1,5 @@
-# Next Up — Adopt the shared AI menu
+# Next Up — nothing dispatched
 
-**Slices:** effort `handoff-menu-adoption`
-**Briefs:** [docs/efforts/handoff-menu-adoption.md](efforts/handoff-menu-adoption.md)
-**Done when:** per the brief
+Nothing dispatched.
+
 **Owed:** see [device-passes.md](device-passes.md)
