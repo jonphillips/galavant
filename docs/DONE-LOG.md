@@ -3,6 +3,12 @@
 History, newest first. The PR that completes a dispatch adds its entry naming its branch
 (jon-platform ADR-0005 D5). No dispatch reads this file.
 
+## 2026-12-13 — Day design rows keep identity (`effort/day-design-writes-in-place`)
+
+- **Result:** Day note and time zone setters update existing rows in place, inserting only when absent. Day moves apply the pre-move content to destination days without deleting rows that remain.
+- **Verification:** Ran against 1148966 (NOT pushed: no upstream branch). Passed: xcodebuild build-for-testing -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO; swift test --package-path GalavantMCP; swift test --package-path GalavantLibrary; swiftlint lint --strict; swift test --package-path GalavantLibrary --filter TripDayNoteTests|DayMoveTests|TripMoveDayDatabaseTests|TripDayDesignWriteInPlaceTests. Failed: none. check-drift passed: SwiftLint clean, all GalavantLibrary suites passed, and GalavantUITests compiled and linked.
+- **Owed:** day-design-writes-in-place's device gate, in [device-passes.md](device-passes.md).
+
 ## 2026-12-12 — Device passes pruned by the triage (`plan/device-pass-triage`)
 
 - **Result:** `device-passes.md` goes from 35 owed plus 14 older to 11, applying jon-platform's
