@@ -3,6 +3,11 @@
 History, newest first. The PR that completes a dispatch adds its entry naming its branch
 (jon-platform ADR-0005 D5). No dispatch reads this file.
 
+## 2026-12-13 — Adopt ChatAccessKit's export refresh (`effort/chat-access-export-refresh-adoption`)
+
+- **Result:** Moved Galavant's export refresh lifecycle, background task assertion, cancellation, and outcome state into ChatAccessKit. Kept the Galavant export rows and builder, app-owned background notification hook, and existing Settings wording; reduced app coverage to an injected-folder format check.
+- **Verification:** Ran against 8df9242 (pushed to origin/effort/chat-access-export-refresh-adoption). Passed: xcodebuild test-without-building -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -only-testing:GalavantTests -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO; xcodebuild build-for-testing -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO; swift test --package-path GalavantMCP; swift test --package-path GalavantLibrary; swiftlint lint --strict. Failed: none. The headless GalavantTests run passed all 85 tests. The drift gate passed SwiftLint, GalavantLibrary tests, and the GalavantUITests build. No device pass is required by the brief.
+
 ## 2026-12-13 — Day design rows keep identity (`effort/day-design-writes-in-place`)
 
 - **Result:** Day note and time zone setters update existing rows in place, inserting only when absent. Day moves apply the pre-move content to destination days without deleting rows that remain.
