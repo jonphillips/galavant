@@ -106,7 +106,7 @@ comment, and `poolChatContext`. Delete `Icon.chat`, which has no other use. **Ke
 
 The brief and project-instruction text (still asks for `GV-SEED`), any contract marker version, the
 Evaluate Recommendations row, the Evaluate screen, and the shared `HandoffMenu` view (brief
-[`handoff-menu-adoption`](../handoff-menu-adoption.md)).
+[`handoff-menu-adoption`](handoff-menu-adoption.md)).
 
 ## Done when
 
