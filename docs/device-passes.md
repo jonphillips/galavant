@@ -35,13 +35,12 @@ passes when both lack a field.
   mode, edit an idea and wait past 30 minutes: the row reads "1 item hasn't synced" and the detail
   names the idea. Turn the network back on: it uploads and returns to "Up to date", with or without
   Retry. The not-applied count is zero, or the detail says what's stuck.
-- **iCloud identity readings (ADR-0051 Slice 0), on Jon's phone and on Wendy's:** TestFlight 0.2.0-486 and later carry the readout. Settings → Planners → iCloud identity → Copy, and send both readings to the architect, who records OQ1–OQ3 in ADR-0051. Plus one reading from Galavant Dev on Jon's phone, for OQ3. Wendy only reads; nothing here changes the share.
+- **iCloud identity readings (ADR-0051 Slice 0), Wendy's phone:** Jon's phone (Production and Galavant Dev) was read 2026-12-13 and is recorded in ADR-0051. Still owed: on Wendy's phone, TestFlight → Settings → Planners → iCloud identity → Copy → send it to the architect. Wendy only reads; nothing here changes the share.
 - **Launch-lock crash (`launch-lock-suspension`), the device half.** TestFlight, your iPhone and Wendy's. Leave Galavant in the background for several minutes while Wendy edits a trip, then open it → her edit arrives within a few seconds, and Settings → Sync reads "Up to date". Make an edit and leave at once → it reaches her phone without your reopening. Share two places in a row from the share sheet → both save. If Galavant ever closes by itself right after you open it → tell the architect (Console's "Bootstrap expired and database setup was interrupted" is expected only on a launch in the background). The files half is read: `testflight --feedback` on 2026-12-12 shows no crash since 2026-11-08.
-- **Chat access, one pass (`chat-access` S2–S4, `hand-off-purposes`, Chat also said).** TestFlight, iPad and your iPhone, then Wendy's phone, after the helper reinstall under **Held**. On the iPhone, a trip → AI → Hand off → Get Recommendations → paste the brief into a ChatGPT chat and ask it to stage options → ChatGPT asks first, then a From Chat row reaches both devices with the trip name, the count, and a badge on Evaluate. On the iPad, tap it → the options are under Consider. Stage a second round from the same chat → it joins the same set, no duplicates. On Wendy's phone → the options are under Consider, and her Evaluate has no From Chat section. AI → Hand off → Summarize Conversation → paste the brief into a planning chat and have it stage the seed → tap the row → seed review opens; Import → the row goes, and the trip has its founding document and stays. In a new chat with no brief, give a made-up trip UUID with no GV-HANDOFF token and ask it to stage → refused, and it's sent to `list_trips`. Paste a reply wrapped as `{"summary": …, "places": […]}` → the review shows **Chat also said**; **Save to Trip Documents** → the document appears on the other device.
+- **Chat access, one pass (`chat-access` S2–S4, `hand-off-purposes`, Chat also said).** TestFlight, iPad and your iPhone, then Wendy's phone. (The helper was reinstalled and the plugin refreshed on 2026-12-13.) On the iPhone, a trip → AI → Hand off → Get Recommendations → paste the brief into a ChatGPT chat and ask it to stage options → ChatGPT asks first, then a From Chat row reaches both devices with the trip name, the count, and a badge on Evaluate. On the iPad, tap it → the options are under Consider. Stage a second round from the same chat → it joins the same set, no duplicates. On Wendy's phone → the options are under Consider, and her Evaluate has no From Chat section. AI → Hand off → Summarize Conversation → paste the brief into a planning chat and have it stage the seed → tap the row → seed review opens; Import → the row goes, and the trip has its founding document and stays. In a new chat with no brief, give a made-up trip UUID with no GV-HANDOFF token and ask it to stage → refused, and it's sent to `list_trips`. Paste a reply wrapped as `{"summary": …, "places": […]}` → the review shows **Chat also said**; **Save to Trip Documents** → the document appears on the other device.
 - **Plan snapshot (`plan-snapshot`).** On the iPad, TestFlight build, on Eastern France and then Bavaria/Dolemites. Flick the whole-trip itinerary from top to bottom and back: it keeps moving and never locks up. Tap a stay label, a day chip, then All: no freeze, and the list lands where it should. Rows still show what they did: sequence numbers, connectors filling in their times, the "N options" title and controls on an alternatives stop, and the warning triangle on a home base that overlaps another stay. Under a day lens, drag an Anytime stop to a new position and it stays there. From a stop's menu, use Move Earlier and Move Later: they're disabled on the first and last Anytime stop and update after a move, and VoiceOver's actions on the row agree. Rename a stop's idea: the itinerary shows the new name without reopening. Edit a stop on Wendy's phone: it arrives without reopening. Change the trip's length: days appear or go. If either trip still hitches, record a Time Profiler trace on a Dev build and send it to the architect. Don't add scroll tracking to test it.
 - **Filling slots from the guide, the data half (`guide-slot-filling`).** TestFlight, iPad, then your iPhone or Wendy's phone, on a real upcoming trip. In the Guide's Dining strip, open a restaurant → Add to Trip → an open lunch → the trip's itinerary shows it that day, and so does the other device. Add a second restaurant to the same slot → "2 options" on both devices, and the route doesn't change. Take them out again if you don't want them.
 - **booking-opens S2:** On Jon’s iPhone TestFlight, enable Booking reminders and allow notifications. Set a dinner’s Booking opens to 35 minutes from now on the iPad. Confirm the alert arrives on iPhone with the app closed within about five minutes, and tapping it opens the trip’s To Book sheet. Mark another future reminder booked and confirm its pending request disappears. Judge whether 30 minutes is the right lead. ([brief](efforts/archive/booking-opens.md))
-- **backup-variant.** TestFlight and Galavant Dev, your iPhone. Galavant Dev → Settings → Backup → export. TestFlight Galavant → Restore from a Backup → that file → "This backup came from a development build. Galavant won't restore it." Export a TestFlight backup, then Restore from a Backup with it → "Restore This Backup?" appears → **Cancel** (on a shared library a real restore is a two-person event, ADR-0049 D2). ([brief](efforts/archive/backup-variant.md))
 - **Trips match on every device (after the 2026-11-07 schema deploy).** `trips.visitedRolledUpAt`, `calendarPlanRepairs.resolvedAt` and `ideaEvaluations.lastVerifiedAt` were missing from both CloudKit environments until 2026-11-07, so TestFlight 0.2.0-486 and later may have blocked some `Trip` saves before then, and those edits sync only when the trip next changes. On the iPad, both iPhones → each trip's title, dates and stays read the same everywhere. Re-save any trip that differs, from the device with the right version → the others match.
 - **M7 calendar dogfood** (ADR-0034, still *proposed*; ADR-0041 amendments implemented, pending device
   verification). TestFlight, iPhone and iPad, a shared iCloud calendar → the steps are the run sheet's sitting 4 (from
@@ -54,9 +53,7 @@ passes when both lack a field.
 
 Ops steps, run before the gates that need them.
 
-- **Chat helper on the mini (before Chat access, one pass).** In `~/code/galavant` on an up-to-date `main`:
-  `install-mcp-helper` → it ends with `~/.local/bin/galavant-mcp` and the `galavant` tunnel ready. The helper there
-  was built on 2026-11-26, before the booking work. Then in ChatGPT, the Galavant plugin's detail page → **Refresh**.
+None.
 
 ## Run sheet
 
@@ -78,10 +75,9 @@ retry it away. *(Sync failure status and retry)*
 notifications. On the iPad, set a to-book dinner's Booking opens to 35 minutes from now. Close Galavant on the
 iPhone. *(booking-opens S2)*
 
-**1.3** Settings → Planners → iCloud identity → **Copy** → send it to the architect. Do the same in Galavant Dev.
-*(iCloud identity readings)*
+**1.3** Done 2026-12-13 (your phone, Production and Galavant Dev). *(iCloud identity readings)*
 
-**1.4** Run **backup-variant** as written above. *(backup-variant)*
+**1.4** Passed 2026-12-13. *(backup-variant)*
 
 **1.5** On the iPad, Eastern France → flick the whole-trip itinerary top to bottom and back → it never locks up. Tap
 a stay label, a day chip, then All → no freeze, and the list lands where it should. Rows show sequence numbers,
@@ -99,7 +95,7 @@ failure status and retry)*
 the network back on → "Up to date", with or without Retry; the not-applied count is zero, or the detail says what's
 stuck. *(Sync failure status and retry)*
 
-### 2 · ChatGPT (about 30 minutes, after the helper under **Held**)
+### 2 · ChatGPT (about 30 minutes)
 
 **2.1** Run **Chat access, one pass** as written above, up to Wendy's phone; her part is 3.6. *(Chat access, one pass)*
 
