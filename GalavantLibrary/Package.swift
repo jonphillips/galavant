@@ -14,7 +14,7 @@ let package = Package(
     .library(name: "GalavantCaptureUI", targets: ["GalavantCaptureUI"]),
   ],
   dependencies: [
-    .package(url: "https://github.com/pointfreeco/sqlite-data", from: "1.0.0"),
+    .package(path: "../../jon-platform/Vendor/sqlite-data"),
     .package(url: "https://github.com/pointfreeco/swift-dependencies", from: "1.0.0"),
     .package(url: "https://github.com/pointfreeco/swift-custom-dump", from: "1.0.0"),
     .package(url: "https://github.com/scinfu/SwiftSoup", from: "2.7.0"),

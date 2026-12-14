@@ -2,7 +2,7 @@ import CoreGraphics
 import Dependencies
 import DependenciesTestSupport
 import Foundation
-import GalavantSchema
+@testable import GalavantSchema
 import ImageIO
 import SQLiteData
 import Testing

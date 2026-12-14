@@ -3,7 +3,7 @@ import Dependencies
 import DependenciesTestSupport
 import Foundation
 import GalavantCapture
-import GalavantSchema
+@testable import GalavantSchema
 import ImageIO
 import SQLiteData
 import Testing

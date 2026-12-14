@@ -1,7 +1,7 @@
 import Dependencies
 import DependenciesTestSupport
 import Foundation
-import GalavantSchema
+@testable import GalavantSchema
 import OpeningHoursModel
 import SQLiteData
 import Testing
