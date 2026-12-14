@@ -3,6 +3,17 @@
 History, newest first. The PR that completes a dispatch adds its entry naming its branch
 (jon-platform ADR-0005 D5). No dispatch reads this file.
 
+## 2026-12-13 — Booking reminders move to Calendar; the sync check says why (`plan/booking-calendar-and-sync-check`)
+
+- **Result:** From Jon's second report. **booking-opens S2 is retired:** the alert didn't fire because the Settings
+  switch was never turned on (Jon didn't find it), and the design also depended on the phone's sync, which was in
+  error. Jon chose to replace the notifications with a tapped **Add to Calendar** (ADR-0056 D11, superseding D3),
+  briefed as `booking-calendar-reminder`. **Sync finding:** Jon's iPhone read "Sync error", detail "Couldn't check
+  which records have synced.", which `SyncHealthModel` writes in place of the real error; briefed as
+  `sync-check-says-why`, queued ahead of the calendar work.
+- **Verification:** Jon's reports, 2026-12-13; the cause read in `SyncHealthModel.currentSyncFailureReport` and
+  `BookingReminderModel.setEnabled`.
+
 ## 2026-12-13 — Device passes, first sitting (`plan/device-passes-2026-12-13`)
 
 - **Result:** **backup-variant passed** and its gate is cleared. **iCloud identity:** Jon's phone read on Production
