@@ -3,6 +3,12 @@
 History, newest first. The PR that completes a dispatch adds its entry naming its branch
 (jon-platform ADR-0005 D5). No dispatch reads this file.
 
+## 2026-12-14 — Booking reminders are a Calendar event you add (`effort/booking-calendar-reminder`)
+
+- **Result:** Added a tap-driven Calendar event editor for future booking openings and removed device-local booking notifications.
+- **Verification:** Ran against 0f08e12 (pushed to origin/effort/booking-calendar-reminder). Passed: xcodebuild test-without-building -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -only-testing:GalavantTests -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO; xcodebuild build-for-testing -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO; swift test --package-path GalavantMCP; swift test --package-path GalavantLibrary; swiftlint lint --strict. Failed: none. 748 GalavantLibrary tests and 86 GalavantTests passed; GalavantUITests compiled and linked (not run); check-drift passed.
+- **Owed:** booking-calendar-reminder's device gate, in [device-passes.md](device-passes.md).
+
 ## 2026-12-13 — The sync check says why it failed (`effort/sync-check-says-why`)
 
 - **Result:** Sync check failures preserve the underlying error and show it in copyable, wrapping details; the row distinguishes check failures from start errors. The change uses [CloudSyncKit PR #314](https://github.com/jonphillips/jon-platform/pull/314) and [Yes Chef PR #571](https://github.com/jonphillips/yes-chef/pull/571). The architect amended the brief in [this PR comment](https://github.com/jonphillips/galavant/pull/286#issuecomment-7686263666).

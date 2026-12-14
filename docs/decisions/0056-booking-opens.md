@@ -11,7 +11,7 @@ parked. That adds `ideas.bookingWindow`, a second Production deploy, in the new 
 *Amended 2026-12-07 (D7): a fifth kind, `same_day_months_ahead`, from jon-platform's `BookingWindowKit`
 ([`booking-window-kit-adoption`](../efforts/archive/booking-window-kit-adoption.md)). No schema change.*
 *Amended 2026-12-13 (D11, Jon's call): the reminder is a Calendar event you add, not a local notification. D3 is
-superseded; [`booking-calendar-reminder`](../efforts/booking-calendar-reminder.md) builds it and removes S2. No schema
+superseded; [`booking-calendar-reminder`](../efforts/archive/booking-calendar-reminder.md) builds it and removes S2. No schema
 change.*
 
 Summary: A trip stop gets a nullable **booking opens** moment. The To Book sheet sorts to-book rows into *open now*,

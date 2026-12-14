@@ -4,7 +4,7 @@
 event editor filled in with the booking opening and a 30-minute alert. The local-notification reminders (booking-opens
 S2) are removed. No schema, migration, sync-contract, or handoff-contract change.
 
-**Implements:** [ADR-0056 D11](../decisions/0056-booking-opens.md) (supersedes D3), within ADR-0034 §11 (a calendar
+**Implements:** [ADR-0056 D11](../../decisions/0056-booking-opens.md) (supersedes D3), within ADR-0034 §11 (a calendar
 write happens only on a tap). Read D11 first.
 
 ## Read first

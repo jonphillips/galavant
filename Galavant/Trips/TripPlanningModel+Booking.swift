@@ -3,6 +3,37 @@ import GalavantSchema
 import SQLiteData
 
 extension TripPlanningModel {
+  func addBookingCalendarReminder(for item: TripBookingItem) {
+    guard case let .stop(id) = item.row,
+      let stop = plan.scheduled.first(where: { $0.id == id }),
+      let day = stop.entry.dayNumber,
+      let mealDate = trip?.date(forDay: day)
+    else { return }
+    let window = bookingWindow(for: item)
+    let timeZone = window?.timeZoneID.flatMap(TimeZone.init(identifier:))
+      ?? dayTimeZone(forDay: day) ?? .current
+    bookingCalendarReminder = BookingCalendarReminder(
+      item: item,
+      tripName: trip?.name ?? "Trip",
+      mealDate: mealDate,
+      calendarTimeZone: Calendar.current.timeZone,
+      timeZone: timeZone,
+      bookingWindow: window)
+  }
+
+  var selectedBookingCalendarID: String? {
+    guard calendarIngestionClient.hasFullAccess(),
+      let selectedID = calendarSelectionStore.calendarID(),
+      calendarIngestionClient.calendars().contains(where: { $0.id == selectedID })
+    else { return nil }
+    return selectedID
+  }
+
+  private func bookingWindow(for item: TripBookingItem) -> BookingWindow? {
+    guard case let .stop(id) = item.row else { return nil }
+    return plan.scheduled.first(where: { $0.id == id })?.idea?.bookingWindowValue
+  }
+
   func bookingFields(for stop: ResolvedStop) -> BookingFieldsDraft {
     return BookingFieldsDraft(
       subject: .stop(canEditPin: calendarTimeAuthority(for: stop.id) == .manual),

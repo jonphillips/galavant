@@ -119,6 +119,21 @@ import Testing
     #expect(automaticPlan.localState.linkedStops.first?.eventNotes == "Confirmation 5678")
   }
 
+  @Test func markedBookingReminderInTripWindowProducesNoCandidateOrLink() {
+    let noma = Idea(id: UUID(), name: "Noma", mapItemIdentifier: "maps-noma")
+    let stop = stop(idea: noma, day: 1)
+    let marked = ingestedEvent(event: event(
+      title: "Book Noma",
+      identifier: "booking-reminder",
+      notes: "Copenhagen\nDinner Sat Aug 1\n\(BookingCalendarReminder.marker)"
+    ), matchedPlace: CalendarMatchedPlace(name: noma.name, mapItemIdentifier: noma.mapItemIdentifier))
+
+    let candidates = CalendarReconciliation.candidates(
+      for: [marked], trip: trip(), plan: plan([stop], ideas: [noma]))
+
+    #expect(candidates.isEmpty)
+  }
+
   @Test func absoluteEventMatchesTheTripDayInTheItineraryZone() throws {
     let newYork = try #require(TimeZone(identifier: "America/New_York"))
     let rome = try #require(TimeZone(identifier: "Europe/Rome"))
