@@ -241,8 +241,7 @@ public final class PlaceEnricher {
   /// structuring pass for unstructured-markup sites (mirrors `hoursIfAbsent`). `nil`
   /// when neither yields an assertion.
   private func structuredHoursIfAbsent(page: ParsedPage) async -> WeeklyHours? {
-    if let deterministic = WeeklyHoursParser.parse(page.openingHours) { return deterministic }
-    return await hoursExtractor.structured(page)
+    await FieldSupplement.structuredHours(from: page, hoursExtractor: hoursExtractor)
   }
 
   /// A processed image ready to store, in recommended (best-first) order.

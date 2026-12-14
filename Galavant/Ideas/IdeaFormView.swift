@@ -164,6 +164,13 @@ struct IdeaFormView: View {
           }
         }
       }
+      .confirmationDialog(
+        "Replace your edited hours with the ones from the place's site?",
+        item: $model.pendingHoursRefresh,
+        titleVisibility: .visible
+      ) { _ in
+        Button("Replace") { Task { await model.confirmHoursRefresh() } }
+      }
       .sheet(
         isPresented: Binding(
           get: { model.guideBrowserURL != nil },

@@ -27,6 +27,8 @@ final class IdeaFormModel {
   /// Set to present the human-in-the-loop browser (rung 3) when the cheaper rungs
   /// can't find hours — the page the user drives to grab them from.
   var hoursBrowserURL: URL?
+  /// The optional presentation state for replacing hand-edited hours from the site.
+  var pendingHoursRefresh: HoursRefreshConfirmation?
   /// A short result line shown after a refresh-hours attempt so the action isn't
   /// silent — a hit, an already-current no-op, or nothing found.
   var hoursStatus: String?
@@ -64,6 +66,11 @@ final class IdeaFormModel {
   /// rating picker; persisted as a `.manual` `IdeaEvaluation` on save. Loaded from
   /// any existing manual rating so the picker reflects what's set.
   var manualRating: MichelinDistinction = .none
+
+  enum HoursRefreshConfirmation: String, Equatable, Identifiable {
+    case replaceManual
+    var id: Self { self }
+  }
 
   init(draft: Idea.Draft) {
     self.draft = draft
@@ -354,10 +361,26 @@ final class IdeaFormModel {
   /// browser (rung 3) pointed at the idea's own link.
   func supplementHours() async {
     guard let id = draft.id else { return }
+    if draft.openingHours != nil, draft.hoursProvenance == .manual {
+      pendingHoursRefresh = .replaceManual
+      return
+    }
+    await runHoursSupplement(ideaID: id, force: draft.openingHours != nil)
+  }
+
+  /// The user accepted replacing the hand-edited text and grid with the place's
+  /// current hours.
+  func confirmHoursRefresh() async {
+    guard let id = draft.id else { return }
+    pendingHoursRefresh = nil
+    await runHoursSupplement(ideaID: id, force: true)
+  }
+
+  private func runHoursSupplement(ideaID: Idea.ID, force: Bool) async {
     supplementingHours = true
     hoursStatus = nil
     defer { supplementingHours = false }
-    let outcome = await FieldSupplement().supplementHours(ideaID: id)
+    let outcome = await FieldSupplement().supplementHours(ideaID: ideaID, force: force)
     switch outcome {
     case .filled:
       await reloadHours()
