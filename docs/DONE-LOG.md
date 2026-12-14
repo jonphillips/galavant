@@ -3,6 +3,12 @@
 History, newest first. The PR that completes a dispatch adds its entry naming its branch
 (jon-platform ADR-0005 D5). No dispatch reads this file.
 
+## 2026-12-13 — The sync check says why it failed (`effort/sync-check-says-why`)
+
+- **Result:** Sync check failures now preserve the underlying error in diagnostics and the detail view wraps it with a Copy action for the summary, detail, and build number. The architect question on source-aware status cases is attached to the draft PR.
+- **Verification:** Ran against 2abb07a (pushed to origin/effort/sync-check-says-why). Passed: xcodebuild test-without-building -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -only-testing:GalavantTests -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO; /Users/jon/code/galavant/scripts/check-drift.sh; xcodebuild build-for-testing -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO; swift test --package-path GalavantMCP; swift test --package-path GalavantLibrary; swiftlint lint --strict. Failed: none. check-drift passed; headless GalavantTests passed 86 tests. The requested model failure-injection test awaits an agreed report-client and account-status seam.
+- **Owed:** sync-check-says-why's device gate, in [device-passes.md](device-passes.md).
+
 ## 2026-12-13 — Find and Refresh hours fill the weekly grid (`effort/hours-refresh-fills-weekly-grid`)
 
 - **Result:** Find and Refresh now derive and store structured weekday hours alongside the source text; manual hours require confirmation before a forced refresh.

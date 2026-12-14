@@ -1,6 +1,6 @@
-# Next Up — The sync check says why it failed
+# Next Up — Booking reminders are a Calendar event you add
 
-**Slices:** effort `sync-check-says-why`
-**Briefs:** [docs/efforts/sync-check-says-why.md](efforts/sync-check-says-why.md)
+**Slices:** effort `booking-calendar-reminder`
+**Briefs:** [docs/efforts/booking-calendar-reminder.md](efforts/booking-calendar-reminder.md)
 **Done when:** per the brief
 **Owed:** see [device-passes.md](device-passes.md)
