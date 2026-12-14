@@ -1,11 +1,6 @@
 import CloudSyncKit
 import GalavantSchema
 import SwiftUI
-#if os(macOS)
-import AppKit
-#else
-import UIKit
-#endif
 
 /// The sync-health row at the top of Settings (docs/milestones/archive/M5-EXECUTION.md → M5-sync, slice
 /// 3): a colored dot + one line saying whether CloudKit sync is live, local-only, or
@@ -82,7 +77,11 @@ struct SyncStatusDetailView: View {
               Text(detail)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+              // Borderless, so only the button copies: a default-style button in a Form
+              // row makes the whole row its tap target, and the text above stays selectable.
               Button("Copy") { copySyncDetails(detail: detail) }
+                .buttonStyle(.borderless)
             }
           }
         } footer: {
@@ -170,13 +169,7 @@ struct SyncStatusDetailView: View {
 
   private func copySyncDetails(detail: String) {
     let buildNumber = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "unknown"
-    let text = "\(model.displayStatus.summary)\n\n\(detail)\n\nBuild: \(buildNumber)"
-    #if os(macOS)
-      NSPasteboard.general.clearContents()
-      NSPasteboard.general.setString(text, forType: .string)
-    #else
-      UIPasteboard.general.string = text
-    #endif
+    Pasteboard.copy("\(model.displayStatus.summary)\n\n\(detail)\n\nBuild: \(buildNumber)")
   }
 
   private var explanation: String {

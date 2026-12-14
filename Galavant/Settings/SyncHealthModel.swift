@@ -90,7 +90,7 @@ final class SyncHealthModel {
     // The pending-changes table only exists once sync has run; querying it while the
     // gate is off can throw "no such table", so skip it — the status is `.disabled`
     // regardless.
-    let pending = isManuallyEnabled ? await signals.pendingCount(database) : 0
+    let pending = isManuallyEnabled ? await signals.pendingCount(database: database) : 0
 
     let failureReport: SyncFailureReport?
     if isManuallyEnabled, isEngineRunning {
@@ -155,7 +155,11 @@ final class SyncHealthModel {
   ) async -> SyncFailureReport? {
     do {
       let result = try await signals.failureReport(
-        database, isEngineRunning, isSendingChanges, isFetchingChanges, syncFailureVerdictCache
+        database: database,
+        isEngineRunning: isEngineRunning,
+        isSendingChanges: isSendingChanges,
+        isFetchingChanges: isFetchingChanges,
+        verdictCache: syncFailureVerdictCache
       )
       syncFailureVerdictCache = result.verdictCache
       syncFailureReportError = nil
