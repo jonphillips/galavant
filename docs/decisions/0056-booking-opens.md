@@ -10,6 +10,9 @@ mini. Holds ADR-0001 (no server), ADR-0003 (no ownership flags) and ADR-0004 (th
 parked. That adds `ideas.bookingWindow`, a second Production deploy, in the new S3.*
 *Amended 2026-12-07 (D7): a fifth kind, `same_day_months_ahead`, from jon-platform's `BookingWindowKit`
 ([`booking-window-kit-adoption`](../efforts/archive/booking-window-kit-adoption.md)). No schema change.*
+*Amended 2026-12-13 (D11, Jon's call): the reminder is a Calendar event you add, not a local notification. D3 is
+superseded; [`booking-calendar-reminder`](../efforts/booking-calendar-reminder.md) builds it and removes S2. No schema
+change.*
 
 Summary: A trip stop gets a nullable **booking opens** moment. The To Book sheet sorts to-book rows into *open now*,
 *opens later* and *needs an opening date*, and the trip header shows how many restaurants need a date. Jon's iPhone
@@ -83,6 +86,8 @@ public enum BookingOpening: Equatable, Sendable {
   - Rows in *Opens later* show "Opens Feb 14, 10:00 JST". An itinerary row's booking glyph is unchanged.
 
 ### D3 — Reminders are local notifications, on Jon's devices only
+
+*Superseded by D11 (2026-12-13): the reminder is a Calendar event you add.*
 
 - **No server and no push.** CloudKit subscriptions fire when a record changes, not at a time of day. The app schedules
   `UNUserNotificationCenter` requests itself, and they fire while the app is closed. Local notifications need no new
@@ -283,6 +288,28 @@ When a to-book food stop has a day and its idea has a `bookingWindow`, the app c
 With Chat as the first source, the scout (D4–D6) is parked until S3 has been used on a real trip. If it resumes, it
 targets only ideas with no `bookingWindow`, and an accepted finding writes the same `bookingWindow` (source `.scout`)
 as well as `bookingOpensAt`. OQ1–OQ3 below wait with it.
+
+### D11 — The reminder is a Calendar event you add (supersedes D3)
+
+Found in the 2026-12-13 device pass: the switch in Settings was easy to miss, and with it off nothing was scheduled. A
+date set on the iPad also reached the phone's schedule only through Galavant's sync, and the phone's sync was in error
+that day, so even with the switch on the chain could break quietly.
+
+- **One tap, one event.** A to-book row with an opening date (the To Book sheet's *Opens later*) has **Add to
+  Calendar**. It opens Apple's event editor, filled in: "Book <restaurant>" at the opening moment, in the opening's
+  time zone, with an alert 30 minutes before and one at the time, the booking link as the event's URL, and the
+  trip, meal and rule in the notes. You choose the calendar and tap Add. Apple's calendar sync puts it on every
+  device you own and, on the shared calendar, on Wendy's.
+- **Only on a tap, never automatic.** Devices that wrote events on their own would write duplicates, which is why
+  the per-device mirror went (ADR-0034 §11). A tap is the one deliberate write §11 allows.
+- **It isn't a commitment.** Unlike §11's planned stops, a booking reminder isn't a real reservation, so calendar
+  reconciliation skips it: the notes end with a fixed marker line, and the ingestion read drops events that carry
+  it. That matters only for an opening inside the trip's own dates, but then an event titled like the stop would
+  otherwise link to it.
+- **Galavant doesn't follow it.** If the opening date changes, you add a new event; marking the stop booked doesn't
+  delete the old one. That's the price of not writing on its own.
+- **D3's local notifications are removed:** the switch, the scheduler, the notification tap route and
+  `BookingReminderPlan`. No schema touched them.
 
 ## Open questions (answered in S4, on the mini, if the scout resumes)
 
