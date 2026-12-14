@@ -1,6 +1,5 @@
-# Next Up — Find and Refresh hours fill the weekly grid
+# Next Up — nothing dispatched
 
-**Slices:** effort `hours-refresh-fills-weekly-grid`
-**Briefs:** [docs/efforts/hours-refresh-fills-weekly-grid.md](efforts/hours-refresh-fills-weekly-grid.md)
-**Done when:** per the brief
+Nothing dispatched.
+
 **Owed:** see [device-passes.md](device-passes.md)
