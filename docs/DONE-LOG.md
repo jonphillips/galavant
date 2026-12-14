@@ -3,6 +3,17 @@
 History, newest first. The PR that completes a dispatch adds its entry naming its branch
 (jon-platform ADR-0005 D5). No dispatch reads this file.
 
+## 2026-12-13 — Device passes, first sitting (`plan/device-passes-2026-12-13`)
+
+- **Result:** **backup-variant passed** and its gate is cleared. **iCloud identity:** Jon's phone read on Production
+  and Galavant Dev; OQ3 is answered (same record name in both environments) and OQ1–OQ2 are half answered in ADR-0051.
+  Wendy's reading stays owed. **Held:** the chat helper was reinstalled and the ChatGPT plugin refreshed, so the line
+  is gone. No new MCP tools is expected: booking rules from Chat (#261) travel inside `stage_trip_return` as
+  `booking_window`, not as a tool. **Finding:** Find/Refresh hours fills only the hours text, never the Weekly hours
+  grid, and Refresh doesn't re-fetch; queued as `hours-refresh-fills-weekly-grid`.
+- **Verification:** Jon's reports and his iCloud identity readout, 2026-12-13; the hours finding read in
+  `FieldSupplement.swift` and `IdeaFormModel.supplementHours()`.
+
 ## 2026-12-13 — Adopt the shared AI menu (`effort/handoff-menu-adoption`)
 
 - **Result:** Replaced the trip's local AI toolbar menu with LLMHandoffUI's shared menu, preserving both handoff purposes and paste routing. Ask now now uses the shared Toggle bound to chat state.
