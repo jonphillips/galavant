@@ -1,7 +1,7 @@
 import CustomDump
 import Dependencies
 import Foundation
-import GalavantSchema
+@testable import GalavantSchema
 import SQLiteData
 import Testing
 
