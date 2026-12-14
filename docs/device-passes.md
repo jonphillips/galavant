@@ -49,6 +49,7 @@ passes when both lack a field.
 - **handoff-menu-adoption:** TestFlight, iPad then iPhone, on a trip: Open the AI menu → it shows AI with sparkles and the other trailing toolbar items remain. Open Hand off → both Get Recommendations and Summarize Conversation appear. Tap Ask now → chat opens and the item shows a checkmark; tap it again → chat closes. ([brief](efforts/archive/handoff-menu-adoption.md))
 - **hours-refresh-fills-weekly-grid:** TestFlight, iPad. Open the idea from the 2026-12-13 screenshot → Edit → Refresh hours → Weekly hours fills Wednesday–Sunday with lunch and Monday–Sunday with the afternoon and dinner sittings, without closing the form. Hand-edit one weekday, Save, Edit again → Refresh hours asks first; Cancel keeps your edit. ([brief](efforts/archive/hours-refresh-fills-weekly-grid.md))
 - **sync-check-says-why:** TestFlight, your iPhone. Settings → Sync. If the row reads “Couldn’t check sync” → tap it → the Details line shows the whole error → Copy → send it to the architect. If it reads “Up to date”, say so. ([brief](efforts/archive/sync-check-says-why.md))
+- **CloudSyncKit SQLiteData upgrade:** Before installing the new build on Jon’s iPhone, record trip, idea, and booking counts. After launch, Settings → Sync reads Up to date and the counts match; an edit made on the phone appears on another device. ([Galavant #288](https://github.com/jonphillips/galavant/pull/288))
 
 ## Held
 
