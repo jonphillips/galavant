@@ -2,6 +2,7 @@ import Dependencies
 import DependenciesTestSupport
 import Foundation
 import GalavantSchema
+import OpeningHoursModel
 import SQLiteData
 import Testing
 
@@ -18,6 +19,24 @@ import Testing
     <html><head><script type="application/ld+json">{
       "@context": "https://schema.org", "@type": "Restaurant", "name": "Spot",
       "openingHours": "Tu-Sa 17:00-23:00"
+    }</script></head><body></body></html>
+    """
+
+  nonisolated private static let multiPeriodSiteHTML = """
+    <html><head><script type="application/ld+json">{
+      "@context": "https://schema.org", "@type": "Restaurant", "name": "Spot",
+      "openingHoursSpecification": [
+        { "@type": "OpeningHoursSpecification", "dayOfWeek": ["Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], "opens": "11:30", "closes": "15:00" },
+        { "@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], "opens": "15:00", "closes": "17:00" },
+        { "@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], "opens": "17:00", "closes": "21:00" }
+      ]
+    }</script></head><body></body></html>
+    """
+
+  nonisolated private static let textOnlySiteHTML = """
+    <html><head><script type="application/ld+json">{
+      "@context": "https://schema.org", "@type": "Restaurant", "name": "Spot",
+      "openingHours": "Call ahead for current hours"
     }</script></head><body></body></html>
     """
 
@@ -114,6 +133,62 @@ import Testing
       }
       let outcome = await FieldSupplement().supplementHours(ideaID: ideaID)
       #expect(outcome == .alreadyPresent)
+      let idea = try #require(try await database.read { db in try Idea.find(ideaID).fetchOne(db) })
+      #expect(idea.openingHours == "Mo-Fr 10-18")
+      #expect(idea.hoursProvenance == .manual)
+    }
+  }
+
+  @Test("A page without a parseable grid leaves existing structured hours intact")
+  func textWithoutGridPreservesStructuredHours() async throws {
+    try await withDependencies {
+      try $0.bootstrapDatabase()
+      $0.date = .constant(Date(timeIntervalSince1970: 1_780_000_000))
+      $0.pageFetcher = PageFetcher { url in fetchedDocument(Self.textOnlySiteHTML, at: url) }
+    } operation: {
+      @Dependency(\.defaultDatabase) var database
+      let prior = WeeklyHours(days: Array(repeating: .closed, count: 7))
+      let ideaID = try await database.write { db -> Idea.ID in
+        let id = try self.seedIdea(in: db)
+        try Idea.setStructuredHours(ideaID: id, hours: prior, provenance: .manual, verifiedAt: Date(), in: db)
+        return id
+      }
+      #expect(await FieldSupplement().supplementHours(ideaID: ideaID, force: true) == .filled(.official))
+      let idea = try #require(try await database.read { db in try Idea.find(ideaID).fetchOne(db) })
+      #expect(idea.openingHours == "Call ahead for current hours")
+      #expect(idea.weeklyHours == prior)
+    }
+  }
+
+  @Test("A forced refresh replaces text and structured hours together")
+  func forcedRefreshReplacesBoth() async throws {
+    try await withDependencies {
+      try $0.bootstrapDatabase()
+      $0.date = .constant(Date(timeIntervalSince1970: 1_780_000_000))
+      $0.pageFetcher = PageFetcher { url in fetchedDocument(Self.multiPeriodSiteHTML, at: url) }
+    } operation: {
+      @Dependency(\.defaultDatabase) var database
+      let old = WeeklyHours(days: Array(repeating: .closed, count: 7))
+      let ideaID = try await database.write { db -> Idea.ID in
+        let id = try self.seedIdea(in: db)
+        try Idea.setOpeningHours(ideaID: id, hours: "Old hours", provenance: .official, verifiedAt: Date(), in: db)
+        try Idea.setStructuredHours(ideaID: id, hours: old, provenance: .official, verifiedAt: Date(), in: db)
+        return id
+      }
+      #expect(await FieldSupplement().supplementHours(ideaID: ideaID, force: true) == .filled(.official))
+      let idea = try #require(try await database.read { db in try Idea.find(ideaID).fetchOne(db) })
+      #expect(idea.openingHours?.contains("Wednesday,Thursday,Friday,Saturday,Sunday 11:30-15:00") == true)
+      let structured = try #require(idea.weeklyHours)
+      #expect(structured[.wednesday] == .open([
+        ServicePeriod(interval: OpenInterval(open: 690, close: 900)),
+        ServicePeriod(interval: OpenInterval(open: 900, close: 1020)),
+        ServicePeriod(interval: OpenInterval(open: 1020, close: 1260)),
+      ]))
+      #expect(structured[.monday] == .open([
+        ServicePeriod(interval: OpenInterval(open: 900, close: 1020)),
+        ServicePeriod(interval: OpenInterval(open: 1020, close: 1260)),
+      ]))
+      #expect(structured[.monday] != old[.monday])
     }
   }
 

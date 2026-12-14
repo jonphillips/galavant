@@ -85,13 +85,15 @@ public final class FieldSupplement {
   public func supplementHours(ideaID: Idea.ID, force: Bool = false) async -> Outcome {
     guard let idea = try? await database.read({ db in try Idea.find(ideaID).fetchOne(db) })
     else { return .notFound }
-    if idea.openingHours != nil, !force { return .alreadyPresent }
+    if (idea.openingHours != nil || idea.hoursProvenance == .manual), !force {
+      return .alreadyPresent
+    }
 
     // Rung 1: MapKit (no hours on iOS 27 — yields nil today; see MapItemHoursProbe).
     if let latitude = idea.latitude, let longitude = idea.longitude,
       let hours = await hoursProbe(latitude, longitude, idea.name).flatMap(Self.cleaned)
     {
-      await write(hours, provenance: .official, ideaID: ideaID)
+      await write(ResolvedHours(text: hours, structured: nil), provenance: .official, ideaID: ideaID, force: force)
       return .filled(.official)
     }
 
@@ -105,7 +107,7 @@ public final class FieldSupplement {
       var hours = await hoursFromSite(url, fetch: pageFetcher.callAsFunction)
       if hours == nil { hours = await hoursFromSite(url, fetch: renderedPageFetcher.callAsFunction) }
       if let hours {
-        await write(hours, provenance: .official, ideaID: ideaID)
+        await write(hours, provenance: .official, ideaID: ideaID, force: force)
         return .filled(.official)
       }
     }
@@ -121,7 +123,7 @@ public final class FieldSupplement {
   public func applyBrowsedHours(html: String, sourceURL: URL?, ideaID: Idea.ID) async -> Bool {
     let page = PageParser.parse(html: html, sourceURL: sourceURL)
     guard let hours = await resolvedHours(from: page) else { return false }
-    await write(hours, provenance: .unverified, ideaID: ideaID)
+    await write(hours, provenance: .unverified, ideaID: ideaID, force: true)
     return true
   }
 
@@ -130,7 +132,7 @@ public final class FieldSupplement {
   /// render-on-miss escalation retries with a heavier fetcher (ADR-0024).
   private func hoursFromSite(
     _ url: URL, fetch: (URL) async -> FetchedDocument?
-  ) async -> String? {
+  ) async -> ResolvedHours? {
     guard let document = await fetch(url) else { return nil }
     return await resolvedHours(
       from: PageParser.parse(html: document.html, sourceURL: document.effectiveURL)
@@ -141,9 +143,27 @@ public final class FieldSupplement {
   /// only when that's empty the on-device LLM extract-only pass (the unstructured-
   /// markup fallback — Squarespace/Wix; docs/BACKLOG.md). So a structured page never
   /// pays for a model call. `nil` when neither yields hours.
-  private func resolvedHours(from page: ParsedPage) async -> String? {
-    if let deterministic = Self.hours(from: page) { return deterministic }
-    return (await hoursExtractor(page)).flatMap(Self.cleaned)
+  private func resolvedHours(from page: ParsedPage) async -> ResolvedHours? {
+    let text: String?
+    if let deterministic = Self.hours(from: page) {
+      text = deterministic
+    } else {
+      text = (await hoursExtractor(page)).flatMap(Self.cleaned)
+    }
+    guard let text else { return nil }
+    return ResolvedHours(text: text, structured: await Self.structuredHours(from: page, hoursExtractor: hoursExtractor))
+  }
+
+  private struct ResolvedHours {
+    var text: String
+    var structured: WeeklyHours?
+  }
+
+  /// Resolve weekday hours from the same parsed page as the text: deterministic
+  /// schema.org tokens first, then the on-device structured extractor.
+  static func structuredHours(from page: ParsedPage, hoursExtractor: HoursExtractor) async -> WeeklyHours? {
+    if let deterministic = WeeklyHoursParser.parse(page.openingHours) { return deterministic }
+    return await hoursExtractor.structured(page)
   }
 
   /// The deterministic opening-hours block from an already-parsed page — the capture
@@ -157,12 +177,20 @@ public final class FieldSupplement {
     return trimmed.isEmpty ? nil : trimmed
   }
 
-  private func write(_ hours: String, provenance: FactProvenance, ideaID: Idea.ID) async {
+  private func write(_ hours: ResolvedHours, provenance: FactProvenance, ideaID: Idea.ID, force: Bool) async {
     let stamp = now.now
     try? await database.write { db in
       try Idea.setOpeningHours(
-        ideaID: ideaID, hours: hours, provenance: provenance, verifiedAt: stamp, in: db
+        ideaID: ideaID, hours: hours.text, provenance: provenance, verifiedAt: stamp, in: db
       )
+      if let structured = hours.structured {
+        let current = try Idea.find(ideaID).fetchOne(db)
+        if force || current?.structuredHours == nil {
+          try Idea.setStructuredHours(
+            ideaID: ideaID, hours: structured, provenance: provenance, verifiedAt: stamp, in: db
+          )
+        }
+      }
     }
   }
 }
