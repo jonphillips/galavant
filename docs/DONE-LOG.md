@@ -5,7 +5,7 @@ History, newest first. The PR that completes a dispatch adds its entry naming it
 
 ## 2026-12-13 — The sync check says why it failed (`effort/sync-check-says-why`)
 
-- **Result:** Sync check failures now preserve the underlying error in diagnostics and the detail view wraps it with a Copy action for the summary, detail, and build number. The architect question on source-aware status cases is attached to the draft PR.
+- **Result:** Sync check failures preserve the underlying error and show it in copyable, wrapping details; the row distinguishes check failures from start errors. The change uses [CloudSyncKit PR #314](https://github.com/jonphillips/jon-platform/pull/314) and [Yes Chef PR #571](https://github.com/jonphillips/yes-chef/pull/571). The architect amended the brief in [this PR comment](https://github.com/jonphillips/galavant/pull/286#issuecomment-7686263666).
 - **Verification:** Ran against 2abb07a (pushed to origin/effort/sync-check-says-why). Passed: xcodebuild test-without-building -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -only-testing:GalavantTests -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO; /Users/jon/code/galavant/scripts/check-drift.sh; xcodebuild build-for-testing -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO; swift test --package-path GalavantMCP; swift test --package-path GalavantLibrary; swiftlint lint --strict. Failed: none. check-drift passed; headless GalavantTests passed 86 tests. The requested model failure-injection test awaits an agreed report-client and account-status seam.
 - **Owed:** sync-check-says-why's device gate, in [device-passes.md](device-passes.md).
 

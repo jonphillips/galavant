@@ -1,4 +1,3 @@
-import CloudKit
 import CloudSyncKit
 import Dependencies
 import GalavantSchema
@@ -38,6 +37,7 @@ final class SyncHealthModel {
   @ObservationIgnored @Dependency(\.defaultDatabase) private var database
   @ObservationIgnored @Dependency(\.defaultSyncEngine) private var syncEngine
   @ObservationIgnored @Dependency(\.syncEngineAvailable) private var syncEngineAvailable
+  @ObservationIgnored @Dependency(\.syncHealthSignals) private var signals
 
   init() {
     health = SyncHealth(
@@ -78,24 +78,25 @@ final class SyncHealthModel {
   }
 
   private func refreshOnce() async {
-    let isManuallyEnabled = GalavantCloudSync.isManuallyEnabled()
-    let isEngineRunning = syncEngineAvailable && syncEngine.isRunning
+    let isManuallyEnabled = signals.isManuallyEnabled()
+    let engine = signals.engine()
+    let isEngineRunning = engine.isRunning
     // The download counterpart to the pending (upload) count: true while the engine is
     // pulling changes down. Without it a fresh device pulling a large pool reads
     // "Up to date" the instant the first batch lands (jon-platform ADR-0028). Only
     // meaningful while running.
-    let isFetchingChanges = isEngineRunning && syncEngine.isFetchingChanges
-    let account = await currentAccountStatus()
+    let isFetchingChanges = engine.isFetchingChanges
+    let account = await signals.accountStatus()
     // The pending-changes table only exists once sync has run; querying it while the
     // gate is off can throw "no such table", so skip it — the status is `.disabled`
     // regardless.
-    let pending = isManuallyEnabled ? await currentPendingCount() : 0
+    let pending = isManuallyEnabled ? await signals.pendingCount(database) : 0
 
     let failureReport: SyncFailureReport?
     if isManuallyEnabled, isEngineRunning {
       failureReport = await currentSyncFailureReport(
         isEngineRunning: true,
-        isSendingChanges: syncEngine.isSendingChanges,
+        isSendingChanges: engine.isSendingChanges,
         isFetchingChanges: isFetchingChanges
       )
     } else {
@@ -120,7 +121,8 @@ final class SyncHealthModel {
       isFetchingChanges: isFetchingChanges,
       notUploadedCount: failureReport?.notUploadedCount ?? 0,
       notAppliedCount: failureReport?.notAppliedCount ?? 0,
-      lastError: lastStartError ?? syncFailureReportError
+      lastError: lastStartError,
+      checkError: syncFailureReportError
     )
   }
 
@@ -152,18 +154,15 @@ final class SyncHealthModel {
     isFetchingChanges: Bool
   ) async -> SyncFailureReport? {
     do {
-      let result = try await GalavantCloudSync.syncFailureReport(
-        in: database,
-        isEngineRunning: isEngineRunning,
-        isSendingChanges: isSendingChanges,
-        isFetchingChanges: isFetchingChanges,
-        verdictCache: syncFailureVerdictCache
+      let result = try await signals.failureReport(
+        database, isEngineRunning, isSendingChanges, isFetchingChanges, syncFailureVerdictCache
       )
       syncFailureVerdictCache = result.verdictCache
       syncFailureReportError = nil
       return result.report
     } catch {
       let message = "Couldn’t check which records have synced: \(String(describing: error))"
+      guard syncFailureReportError != message else { return nil }
       syncFailureReportError = message
       reportIssue("Sync failure report could not be read: \(message)")
       return nil
@@ -203,19 +202,4 @@ final class SyncHealthModel {
     await refresh()
   }
 
-  private func currentAccountStatus() async -> SyncAccountStatus {
-    do {
-      let status = try await CKContainer(identifier: GalavantCloudSync.containerIdentifier)
-        .accountStatus()
-      return SyncAccountStatus(status)
-    } catch {
-      // A thrown status read is itself "couldn't determine" — the reducer shows it as
-      // local-only, which is the honest thing to say.
-      return .couldNotDetermine
-    }
-  }
-
-  private func currentPendingCount() async -> Int {
-    (try? await GalavantCloudSync.pendingRecordZoneChangeCount(in: database)) ?? 0
-  }
 }
