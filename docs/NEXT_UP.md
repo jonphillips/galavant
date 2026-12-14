@@ -1,5 +1,6 @@
-# Next Up — nothing dispatched
+# Next Up — The sync check says why it failed
 
-Nothing dispatched.
-
+**Slices:** effort `sync-check-says-why`
+**Briefs:** [docs/efforts/sync-check-says-why.md](efforts/sync-check-says-why.md)
+**Done when:** per the brief
 **Owed:** see [device-passes.md](device-passes.md)
