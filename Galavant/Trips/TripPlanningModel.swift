@@ -30,6 +30,8 @@ final class TripPlanningModel {
   @ObservationIgnored @Dependency(\.directionsClient) var directionsClient
   @ObservationIgnored @Dependency(\.placeMatcher) var placeMatcher
   @ObservationIgnored @Dependency(\.calendarReconciliationHistoryStore) var calendarHistoryStore
+  @ObservationIgnored @Dependency(\.calendarIngestionClient) var calendarIngestionClient
+  @ObservationIgnored @Dependency(\.calendarSelectionStore) var calendarSelectionStore
   @ObservationIgnored @Dependency(\.handoffSessionStore) var handoffSessionStore
   @ObservationIgnored @Dependency(\.date) var date
   @ObservationIgnored @FetchAll(Trip.all) var trips
@@ -67,6 +69,7 @@ final class TripPlanningModel {
   var recommendationResolveNotice: String?
   var resolvedDayTimeZones: [DayNumber: TimeZone] = [:]
   var calendarLocalState: CalendarReconciliationLocalState
+  var bookingCalendarReminder: BookingCalendarReminder?
 
   /// The idea shown in the floating stop detail (nil = no detail). Driven by ID
   /// so it resolves live and stays out of `Hashable`.

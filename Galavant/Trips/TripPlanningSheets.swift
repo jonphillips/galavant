@@ -125,6 +125,7 @@ struct ToBookSheet: View {
   @State private var showsBooked = false
 
   var body: some View {
+    @Bindable var model = model
     NavigationStack {
       TimelineView(.everyMinute) { context in
         let rollup = TripBookingRollup(plan: plan, currentDay: currentDay, now: context.date)
@@ -139,6 +140,15 @@ struct ToBookSheet: View {
       }
     }
     .presentationDetents([.medium, .large])
+    .sheet(item: $model.bookingCalendarReminder) { reminder in
+      BookingCalendarEventEditor(
+        reminder: reminder,
+        eventStore: model.calendarIngestionClient.eventStore(),
+        selectedCalendarID: model.selectedBookingCalendarID
+      ) {
+        model.bookingCalendarReminder = nil
+      }
+    }
   }
 
   private func bookingList(_ rollup: TripBookingRollup, now: Date) -> some View {
@@ -238,6 +248,8 @@ struct ToBookSheet: View {
         }
         Button("Mark booked") { model.setBookingStatus(.booked, for: item.row) }
           .buttonStyle(.borderedProminent)
+        Button("Add to Calendar") { model.addBookingReminderToCalendar(for: item) }
+          .buttonStyle(.bordered)
       }
       .font(.subheadline)
     }

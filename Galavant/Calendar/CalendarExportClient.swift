@@ -137,6 +137,7 @@ extension DependencyValues {
 
 extension CalendarObservedEvent {
   init?(event: EKEvent) {
+    guard !BookingCalendarReminder.isMarked(notes: event.notes) else { return nil }
     // EventKit exposes these as `String!`: shared and subscribed feeds can leave
     // either nil. Snapshot them safely so an odd real-world event never crashes the
     // device gate. A Calendar-item identifier or immutable display fields provide
@@ -257,6 +258,7 @@ extension CalendarObservedEvent {
 /// and queries all visible calendars in a trip's supplied interval. It contains no
 /// closure that can create, update, or delete a Calendar event.
 struct CalendarIngestionClient: Sendable {
+  var eventStore: @Sendable () -> EKEventStore
   var requestFullAccess: @Sendable () async throws -> Bool
   var hasFullAccess: @Sendable () -> Bool
   var calendars: @Sendable () -> [CalendarSource]
@@ -278,6 +280,7 @@ extension CalendarIngestionClient: DependencyKey {
   static let liveValue: CalendarIngestionClient = {
     let box = EventKitStore()
     return CalendarIngestionClient(
+      eventStore: { box.store },
       requestFullAccess: {
         try await box.store.requestFullAccessToEvents()
       },
@@ -312,6 +315,7 @@ extension CalendarIngestionClient: DependencyKey {
   }()
 
   static let testValue = CalendarIngestionClient(
+    eventStore: { EKEventStore() },
     requestFullAccess: { true },
     hasFullAccess: { true },
     calendars: { [] },
