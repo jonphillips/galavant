@@ -1,10 +1,5 @@
 import GalavantSchema
 import SwiftUI
-#if os(macOS)
-  import AppKit
-#else
-  import UIKit
-#endif
 
 /// Settings ▸ Planners: the travel party's voters, with rename + delete so stale
 /// or duplicate planner rows can be pruned (dogfood — the extra voters cluttering
@@ -185,20 +180,11 @@ struct PlannerManagementView: View {
         .disabled(model.isRefreshingICloudIdentity)
         Button("Copy") {
           guard let text = model.iCloudIdentityReadout?.text else { return }
-          copyToPasteboard(text)
+          Pasteboard.copy(text)
         }
         .disabled(model.iCloudIdentityReadout == nil)
       }
     }
-  }
-
-  private func copyToPasteboard(_ text: String) {
-    #if os(macOS)
-      NSPasteboard.general.clearContents()
-      NSPasteboard.general.setString(text, forType: .string)
-    #else
-      UIPasteboard.general.string = text
-    #endif
   }
 
   private func row(_ planner: Planner) -> some View {

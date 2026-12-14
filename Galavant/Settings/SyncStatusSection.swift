@@ -51,7 +51,7 @@ private struct SyncStatusDot: View {
     case .disabled: .secondary
     case .localOnly: .orange
     case .syncing, .downloading: .blue
-    case .needsAttention: .orange
+    case .needsAttention, .checkFailed: .orange
     case .upToDate: .green
     case .error: .red
     }
@@ -71,7 +71,18 @@ struct SyncStatusDetailView: View {
         Section {
           LabeledContent("Status", value: model.displayStatus.summary)
           if let detail = detailLine {
-            LabeledContent("Details", value: detail)
+            VStack(alignment: .leading, spacing: 8) {
+              Text("Details")
+                .foregroundStyle(.secondary)
+              Text(detail)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+              // Borderless, so only the button copies: a default-style button in a Form
+              // row makes the whole row its tap target, and the text above stays selectable.
+              Button("Copy") { copySyncDetails(detail: detail) }
+                .buttonStyle(.borderless)
+            }
           }
         } footer: {
           Text(explanation)
@@ -151,8 +162,14 @@ struct SyncStatusDetailView: View {
         notApplied > 0 ? "\(notApplied) couldn’t be saved here" : nil,
       ].compactMap(\.self).joined(separator: " · ")
     case let .error(message): message
+    case let .checkFailed(message): message
     case .disabled, .upToDate: nil
     }
+  }
+
+  private func copySyncDetails(detail: String) {
+    let buildNumber = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "unknown"
+    Pasteboard.copy("\(model.displayStatus.summary)\n\n\(detail)\n\nBuild: \(buildNumber)")
   }
 
   private var explanation: String {
@@ -167,6 +184,8 @@ struct SyncStatusDetailView: View {
       "Downloading changes from iCloud. A first sync of a large pool can take a while — iCloud drip-feeds it and it will finish on its own; keep this device on Wi-Fi and power."
     case .needsAttention:
       "Some changes haven’t reached iCloud, or changes from iCloud couldn’t be saved on this device. This clears once they sync; if it stays, something is stuck."
+    case .checkFailed:
+      "Sync is running, but Galavant couldn’t read which records have synced. Copy the details and send them along."
     case .upToDate:
       "Your ideas and trips are synced with your travel party over iCloud."
     case .error:

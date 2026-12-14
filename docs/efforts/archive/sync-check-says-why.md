@@ -4,7 +4,7 @@
 error instead of a fixed sentence, and the detail can be copied. No schema, migration, sync-contract, or
 handoff-contract change.
 
-**Implements:** the M5-sync status surface ([`M5-EXECUTION.md`](../milestones/archive/M5-EXECUTION.md) → M5-sync) and
+**Implements:** the M5-sync status surface ([`M5-EXECUTION.md`](../../milestones/archive/M5-EXECUTION.md) → M5-sync) and
 jon-platform `persistence-and-sync.md`'s rule that sync never fails silently. Found on Jon's iPhone (TestFlight, Production)
 in the 2026-12-13 device pass: the Sync row read **Sync error**, and its Details line read "Couldn't check which records
 have synced." Nothing else, and nothing to send the architect.

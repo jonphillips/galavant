@@ -4,11 +4,6 @@ import SQLiteData
 import Sharing
 import SwiftUI
 import UniformTypeIdentifiers
-#if canImport(AppKit)
-import AppKit
-#elseif canImport(UIKit)
-import UIKit
-#endif
 
 struct TasteNotesView: View {
   let travelPartyID: TravelParty.ID
@@ -78,7 +73,7 @@ struct TasteNotesView: View {
       }
       ToolbarItem(placement: .secondaryAction) {
         Menu {
-          Button("Copy Prompt") { copyImportPrompt() }
+          Button("Copy Prompt") { Pasteboard.copy(TasteNoteImport.prompt) }
           PasteButton(supportedContentTypes: [.plainText]) { providers in
             Task { await pasteConversation(providers.first) }
           }
@@ -112,15 +107,6 @@ struct TasteNotesView: View {
     do { try model.delete(id: deleting.id) }
     catch { importError = error.localizedDescription }
     self.deleting = nil
-  }
-
-  private func copyImportPrompt() {
-    #if canImport(UIKit)
-    UIPasteboard.general.string = TasteNoteImport.prompt
-    #elseif canImport(AppKit)
-    NSPasteboard.general.clearContents()
-    NSPasteboard.general.setString(TasteNoteImport.prompt, forType: .string)
-    #endif
   }
 
   private func pasteConversation(_ provider: NSItemProvider?) async {

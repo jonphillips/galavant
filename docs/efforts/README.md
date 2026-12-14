@@ -14,7 +14,6 @@ folder listing and `DONE-LOG.md` cover it. A parked brief also gets a candidate 
 
 | Brief | Implements | Status |
 | --- | --- | --- |
-| [sync-check-says-why](sync-check-says-why.md) | M5-sync status | Ready |
 | [booking-calendar-reminder](booking-calendar-reminder.md) | ADR-0056 D11 | Ready |
 
 **Authoring a brief:** add its entry here in the same change (index at creation), give it a
