@@ -28,8 +28,7 @@ packages:
   ChatAccessKit:
     path: ../jon-platform/packages/ChatAccessKit
   sqlite-data:
-    url: https://github.com/pointfreeco/sqlite-data
-    from: 1.0.0
+    path: ../jon-platform/Vendor/sqlite-data
   swift-navigation:
     url: https://github.com/pointfreeco/swift-navigation
     from: 2.0.0
