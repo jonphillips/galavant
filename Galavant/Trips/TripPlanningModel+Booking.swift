@@ -3,7 +3,7 @@ import GalavantSchema
 import SQLiteData
 
 extension TripPlanningModel {
-  func addBookingReminderToCalendar(for item: TripBookingItem) {
+  func addBookingCalendarReminder(for item: TripBookingItem) {
     guard case let .stop(id) = item.row,
       let stop = plan.scheduled.first(where: { $0.id == id }),
       let day = stop.entry.dayNumber,

@@ -248,7 +248,7 @@ struct ToBookSheet: View {
         }
         Button("Mark booked") { model.setBookingStatus(.booked, for: item.row) }
           .buttonStyle(.borderedProminent)
-        Button("Add to Calendar") { model.addBookingReminderToCalendar(for: item) }
+        Button("Add to Calendar") { model.addBookingCalendarReminder(for: item) }
           .buttonStyle(.bordered)
       }
       .font(.subheadline)
