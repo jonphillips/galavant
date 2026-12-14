@@ -5,10 +5,10 @@ import SwiftUI
 import UIKit
 
 /// Apple's editor owns the final calendar choice and save action. The app only
-/// supplies a draft event and optional preselection.
+/// supplies a draft event and optional preselection. It owns its own store, so the
+/// read-only `CalendarIngestionClient` never hands out a store that could write.
 struct BookingCalendarEventEditor: UIViewControllerRepresentable {
   let reminder: BookingCalendarReminder
-  let eventStore: EKEventStore
   let selectedCalendarID: String?
   let onFinish: () -> Void
 
@@ -18,6 +18,7 @@ struct BookingCalendarEventEditor: UIViewControllerRepresentable {
 
   func makeUIViewController(context: Context) -> EKEventEditViewController {
     let controller = EKEventEditViewController()
+    let eventStore = EKEventStore()
     let event = EKEvent(eventStore: eventStore)
     event.title = reminder.title
     event.startDate = reminder.start
@@ -27,7 +28,8 @@ struct BookingCalendarEventEditor: UIViewControllerRepresentable {
     event.notes = reminder.notes
     event.alarms = reminder.alarmOffsets.map { EKAlarm(relativeOffset: $0) }
     if let selectedCalendarID,
-      let calendar = eventStore.calendar(withIdentifier: selectedCalendarID)
+      let calendar = eventStore.calendar(withIdentifier: selectedCalendarID),
+      calendar.allowsContentModifications
     {
       event.calendar = calendar
     }

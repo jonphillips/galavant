@@ -15,10 +15,15 @@ public struct BookingCalendarReminder: Equatable, Identifiable, Sendable {
   public let url: URL?
   public let notes: String
 
+  /// `mealDate` is a trip-day date from `Trip.date(forDay:)`, which is a calendar day
+  /// in `calendarTimeZone` (the device's), so it's formatted there; `timeZone` is the
+  /// opening's zone. Formatting the day in the restaurant's zone can land on the day
+  /// before when the device is east of it.
   public init?(
     item: TripBookingItem,
     tripName: String,
     mealDate: Date,
+    calendarTimeZone: TimeZone,
     timeZone: TimeZone,
     bookingWindow: BookingWindow?
   ) {
@@ -31,7 +36,9 @@ public struct BookingCalendarReminder: Equatable, Identifiable, Sendable {
     let bookingURL = item.bookingURL?.trimmingCharacters(in: .whitespacesAndNewlines)
     url = bookingURL.flatMap(URL.init(string:))
 
-    var lines = [tripName, "Dinner \(BookingOpeningFormat.mealDate(mealDate, timeZone: timeZone))"]
+    // Not "Dinner": a tour or a show can carry an opening date by hand (ADR-0056).
+    let day = BookingOpeningFormat.mealDate(mealDate, timeZone: calendarTimeZone)
+    var lines = [tripName, item.time.map { "\(day) at \($0)" } ?? day]
     if let bookingWindow {
       lines.append(BookingOpeningFormat.ruleString(bookingWindow.rule, timeZone: timeZone))
       lines.append(bookingWindow.sourceURL)

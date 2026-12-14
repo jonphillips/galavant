@@ -11,6 +11,7 @@ import Testing
       item: item(opening: opening, bookingURL: "https://example.com/reserve"),
       tripName: "Kyoto",
       mealDate: opening.addingTimeInterval(86_400),
+      calendarTimeZone: zone,
       timeZone: zone,
       bookingWindow: nil
     ))
@@ -36,6 +37,7 @@ import Testing
       item: item(opening: opening),
       tripName: "Kyoto",
       mealDate: opening,
+      calendarTimeZone: zone,
       timeZone: zone,
       bookingWindow: window))
 
@@ -44,9 +46,30 @@ import Testing
     #expect(reminder.notes.hasSuffix("\n\(BookingCalendarReminder.marker)"))
   }
 
+  @Test func mealDayIsTheTripDayInTheDeviceCalendarNotTheOpeningZone() throws {
+    // Device in Tokyo, restaurant in New York: day 1 starts at Tokyo midnight on
+    // Feb 9, which is still Feb 8 in New York.
+    var tokyoCalendar = Calendar(identifier: .gregorian)
+    tokyoCalendar.timeZone = zone
+    let tripDay = try #require(tokyoCalendar.date(from: DateComponents(year: 2027, month: 2, day: 9)))
+    let newYork = try #require(TimeZone(identifier: "America/New_York"))
+    let reminder = try #require(BookingCalendarReminder(
+      item: item(opening: opening),
+      tripName: "New York",
+      mealDate: tripDay,
+      calendarTimeZone: zone,
+      timeZone: newYork,
+      bookingWindow: nil))
+    let expected = BookingOpeningFormat.mealDate(tripDay, timeZone: zone)
+
+    #expect(expected != BookingOpeningFormat.mealDate(tripDay, timeZone: newYork))
+    #expect(reminder.notes.contains("\(expected) at 19:00"))
+    #expect(!reminder.notes.contains("Dinner"))
+  }
+
   @Test func otherOpeningsDoNotProduceEvents() {
     #expect(BookingCalendarReminder(
-      item: item(opening: nil), tripName: "Kyoto", mealDate: opening, timeZone: zone, bookingWindow: nil
+      item: item(opening: nil), tripName: "Kyoto", mealDate: opening, calendarTimeZone: zone, timeZone: zone, bookingWindow: nil
     ) == nil)
   }
 

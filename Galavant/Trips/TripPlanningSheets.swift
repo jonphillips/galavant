@@ -143,7 +143,6 @@ struct ToBookSheet: View {
     .sheet(item: $model.bookingCalendarReminder) { reminder in
       BookingCalendarEventEditor(
         reminder: reminder,
-        eventStore: model.calendarIngestionClient.eventStore(),
         selectedCalendarID: model.selectedBookingCalendarID
       ) {
         model.bookingCalendarReminder = nil

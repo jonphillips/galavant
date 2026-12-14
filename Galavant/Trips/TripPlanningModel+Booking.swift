@@ -16,6 +16,7 @@ extension TripPlanningModel {
       item: item,
       tripName: trip?.name ?? "Trip",
       mealDate: mealDate,
+      calendarTimeZone: Calendar.current.timeZone,
       timeZone: timeZone,
       bookingWindow: window)
   }
