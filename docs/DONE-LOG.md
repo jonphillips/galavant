@@ -9,6 +9,17 @@ History, newest first. The PR that completes a dispatch adds its entry naming it
 - **Verification:** Ran against ba2e617 (pushed to origin/effort/hours-refresh-fills-weekly-grid). Passed: xcodebuild test-without-building -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -only-testing:GalavantTests -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO; ./scripts/check-drift.sh; xcodebuild build-for-testing -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO; swift test --package-path GalavantMCP; swift test --package-path GalavantLibrary; swiftlint lint --strict. Failed: none. check-drift.sh passed; headless GalavantTests passed (86 tests in 19 suites).
 - **Owed:** hours-refresh-fills-weekly-grid's device gate, in [device-passes.md](device-passes.md).
 
+## 2026-12-13 — Booking reminders move to Calendar; the sync check says why (`plan/booking-calendar-and-sync-check`)
+
+- **Result:** From Jon's second report. **booking-opens S2 is retired:** the alert didn't fire because the Settings
+  switch was never turned on (Jon didn't find it), and the design also depended on the phone's sync, which was in
+  error. Jon chose to replace the notifications with a tapped **Add to Calendar** (ADR-0056 D11, superseding D3),
+  briefed as `booking-calendar-reminder`. **Sync finding:** Jon's iPhone read "Sync error", detail "Couldn't check
+  which records have synced.", which `SyncHealthModel` writes in place of the real error; briefed as
+  `sync-check-says-why`, queued ahead of the calendar work.
+- **Verification:** Jon's reports, 2026-12-13; the cause read in `SyncHealthModel.currentSyncFailureReport` and
+  `BookingReminderModel.setEnabled`.
+
 ## 2026-12-13 — Device passes, first sitting (`plan/device-passes-2026-12-13`)
 
 - **Result:** **backup-variant passed** and its gate is cleared. **iCloud identity:** Jon's phone read on Production

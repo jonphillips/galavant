@@ -40,7 +40,6 @@ passes when both lack a field.
 - **Chat access, one pass (`chat-access` S2–S4, `hand-off-purposes`, Chat also said).** TestFlight, iPad and your iPhone, then Wendy's phone. (The helper was reinstalled and the plugin refreshed on 2026-12-13.) On the iPhone, a trip → AI → Hand off → Get Recommendations → paste the brief into a ChatGPT chat and ask it to stage options → ChatGPT asks first, then a From Chat row reaches both devices with the trip name, the count, and a badge on Evaluate. On the iPad, tap it → the options are under Consider. Stage a second round from the same chat → it joins the same set, no duplicates. On Wendy's phone → the options are under Consider, and her Evaluate has no From Chat section. AI → Hand off → Summarize Conversation → paste the brief into a planning chat and have it stage the seed → tap the row → seed review opens; Import → the row goes, and the trip has its founding document and stays. In a new chat with no brief, give a made-up trip UUID with no GV-HANDOFF token and ask it to stage → refused, and it's sent to `list_trips`. Paste a reply wrapped as `{"summary": …, "places": […]}` → the review shows **Chat also said**; **Save to Trip Documents** → the document appears on the other device.
 - **Plan snapshot (`plan-snapshot`).** On the iPad, TestFlight build, on Eastern France and then Bavaria/Dolemites. Flick the whole-trip itinerary from top to bottom and back: it keeps moving and never locks up. Tap a stay label, a day chip, then All: no freeze, and the list lands where it should. Rows still show what they did: sequence numbers, connectors filling in their times, the "N options" title and controls on an alternatives stop, and the warning triangle on a home base that overlaps another stay. Under a day lens, drag an Anytime stop to a new position and it stays there. From a stop's menu, use Move Earlier and Move Later: they're disabled on the first and last Anytime stop and update after a move, and VoiceOver's actions on the row agree. Rename a stop's idea: the itinerary shows the new name without reopening. Edit a stop on Wendy's phone: it arrives without reopening. Change the trip's length: days appear or go. If either trip still hitches, record a Time Profiler trace on a Dev build and send it to the architect. Don't add scroll tracking to test it.
 - **Filling slots from the guide, the data half (`guide-slot-filling`).** TestFlight, iPad, then your iPhone or Wendy's phone, on a real upcoming trip. In the Guide's Dining strip, open a restaurant → Add to Trip → an open lunch → the trip's itinerary shows it that day, and so does the other device. Add a second restaurant to the same slot → "2 options" on both devices, and the route doesn't change. Take them out again if you don't want them.
-- **booking-opens S2:** On Jon’s iPhone TestFlight, enable Booking reminders and allow notifications. Set a dinner’s Booking opens to 35 minutes from now on the iPad. Confirm the alert arrives on iPhone with the app closed within about five minutes, and tapping it opens the trip’s To Book sheet. Mark another future reminder booked and confirm its pending request disappears. Judge whether 30 minutes is the right lead. ([brief](efforts/archive/booking-opens.md))
 - **Trips match on every device (after the 2026-11-07 schema deploy).** `trips.visitedRolledUpAt`, `calendarPlanRepairs.resolvedAt` and `ideaEvaluations.lastVerifiedAt` were missing from both CloudKit environments until 2026-11-07, so TestFlight 0.2.0-486 and later may have blocked some `Trip` saves before then, and those edits sync only when the trip next changes. On the iPad, both iPhones → each trip's title, dates and stays read the same everywhere. Re-save any trip that differs, from the device with the right version → the others match.
 - **M7 calendar dogfood** (ADR-0034, still *proposed*; ADR-0041 amendments implemented, pending device
   verification). TestFlight, iPhone and iPad, a shared iCloud calendar → the steps are the run sheet's sitting 4 (from
@@ -69,12 +68,13 @@ Install it on the iPad, your iPhone and Wendy's phone first.
 
 ### 1 · Your iPhone and the iPad (about 45 minutes)
 
-**1.1** On the iPad and your iPhone, Settings → Sync → "Up to date". Any count is a finding: screenshot it, and don't
+**1.1** Finding 2026-12-13: your iPhone read **Sync error**, "Couldn't check which records have synced."
+`sync-check-says-why` makes it show the real error; rerun 1.1 and 1.6–1.7 after it ships. On the iPad and your iPhone,
+Settings → Sync → "Up to date". Any count is a finding: screenshot it, and don't
 retry it away. *(Sync failure status and retry)*
 
-**1.2** On your iPhone, Settings → Booking reminders → turn on **Booking reminders on this device** and allow
-notifications. On the iPad, set a to-book dinner's Booking opens to 35 minutes from now. Close Galavant on the
-iPhone. *(booking-opens S2)*
+**1.2** Retired 2026-12-13: booking reminders become a Calendar event you add (ADR-0056 D11), and that slice brings
+its own gate. *(booking-opens S2, retired)*
 
 **1.3** Done 2026-12-13 (your phone, Production and Galavant Dev). *(iCloud identity readings)*
 
@@ -87,10 +87,7 @@ Move Earlier and Move Later are disabled at the ends. Rename a stop's idea → t
 reopening. Lengthen the trip and shorten it back → days appear and go. Flick Bavaria/Dolemites too. If either hitches,
 record a Time Profiler trace on a Dev build. *(Plan snapshot)*
 
-**1.6** When 1.2's alert lands on the iPhone (within about five minutes of the time) → tap it → the trip's To Book
-sheet opens. Mark another future reminder's stop booked → its pending request goes (TestFlight shows no count; if you
-can't tell, say so). Then put the iPhone in Airplane mode, edit an idea on it, and leave it. *(booking-opens S2, Sync
-failure status and retry)*
+**1.6** Put the iPhone in Airplane mode, edit an idea on it, and leave it. *(Sync failure status and retry)*
 
 **1.7** At least 30 minutes later → the iPhone's Settings → Sync reads "1 item hasn't synced", naming the idea. Turn
 the network back on → "Up to date", with or without Retry; the not-applied count is zero, or the detail says what's
