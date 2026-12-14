@@ -2,6 +2,7 @@ import CloudKit
 import CloudSyncKit
 import Dependencies
 import GalavantSchema
+import IssueReporting
 import Observation
 import SQLiteData
 
@@ -162,7 +163,9 @@ final class SyncHealthModel {
       syncFailureReportError = nil
       return result.report
     } catch {
-      syncFailureReportError = "Couldn’t check which records have synced."
+      let message = "Couldn’t check which records have synced: \(String(describing: error))"
+      syncFailureReportError = message
+      reportIssue("Sync failure report could not be read: \(message)")
       return nil
     }
   }

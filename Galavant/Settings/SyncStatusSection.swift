@@ -1,6 +1,11 @@
 import CloudSyncKit
 import GalavantSchema
 import SwiftUI
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
 
 /// The sync-health row at the top of Settings (docs/milestones/archive/M5-EXECUTION.md → M5-sync, slice
 /// 3): a colored dot + one line saying whether CloudKit sync is live, local-only, or
@@ -71,7 +76,14 @@ struct SyncStatusDetailView: View {
         Section {
           LabeledContent("Status", value: model.displayStatus.summary)
           if let detail = detailLine {
-            LabeledContent("Details", value: detail)
+            VStack(alignment: .leading, spacing: 8) {
+              Text("Details")
+                .foregroundStyle(.secondary)
+              Text(detail)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+              Button("Copy") { copySyncDetails(detail: detail) }
+            }
           }
         } footer: {
           Text(explanation)
@@ -153,6 +165,17 @@ struct SyncStatusDetailView: View {
     case let .error(message): message
     case .disabled, .upToDate: nil
     }
+  }
+
+  private func copySyncDetails(detail: String) {
+    let buildNumber = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "unknown"
+    let text = "\(model.displayStatus.summary)\n\n\(detail)\n\nBuild: \(buildNumber)"
+    #if os(macOS)
+      NSPasteboard.general.clearContents()
+      NSPasteboard.general.setString(text, forType: .string)
+    #else
+      UIPasteboard.general.string = text
+    #endif
   }
 
   private var explanation: String {
