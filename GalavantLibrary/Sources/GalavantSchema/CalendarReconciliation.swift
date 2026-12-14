@@ -18,6 +18,7 @@ public enum CalendarReconciliation {
         dayCount: trip.lengthInDays)
     }
     return events.compactMap { event in
+      guard !BookingCalendarReminder.isMarked(notes: event.event.notes) else { return nil }
       if let source = CalendarReconciliationFingerprint.constraintSource(for: event.event),
         ignoredSourceIdentityHashes.contains(source)
       {

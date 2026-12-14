@@ -137,6 +137,7 @@ extension DependencyValues {
 
 extension CalendarObservedEvent {
   init?(event: EKEvent) {
+    guard !BookingCalendarReminder.isMarked(notes: event.notes) else { return nil }
     // EventKit exposes these as `String!`: shared and subscribed feeds can leave
     // either nil. Snapshot them safely so an odd real-world event never crashes the
     // device gate. A Calendar-item identifier or immutable display fields provide
