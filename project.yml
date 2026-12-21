@@ -171,6 +171,8 @@ targets:
     sources:
       - GalavantShare
     dependencies:
+      - package: WebExtractorKit
+        product: WebExtractorKit
       - package: GalavantLibrary
         product: GalavantPlaces
       - package: GalavantLibrary
