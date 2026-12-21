@@ -1,9 +1,9 @@
 import Dependencies
 import Foundation
 import GalavantCapture
-import GalavantImaging
+import ImagingKit
+import PageImagesKit
 import GalavantSchema
-import ImageIO
 import SQLiteData
 
 /// The result of an explicit image refresh, preserving the reason an image gallery
@@ -261,7 +261,7 @@ public final class PlaceEnricher {
     ] = []
     for (index, candidate) in candidates.prefix(Self.maxImageCandidates).enumerated() {
       guard let data = await imageFetcher(candidate) else { continue }
-      guard let dimensions = Self.imageDimensions(in: data) else { continue }
+      guard let dimensions = ImageDimensions.read(data) else { continue }
       guard max(dimensions.width, dimensions.height) >= ImageRanking.minimumLongestEdge else {
         continue
       }
@@ -297,17 +297,4 @@ public final class PlaceEnricher {
       }
   }
 
-  /// Reads encoded pixel dimensions from ImageIO metadata without decoding the
-  /// image. This keeps the size filter cheap before the final display processing.
-  private nonisolated static func imageDimensions(in data: Data) -> (width: Int, height: Int)? {
-    guard
-      let source = CGImageSourceCreateWithData(data as CFData, nil),
-      let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-      let width = (properties[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue,
-      let height = (properties[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue,
-      width > 0,
-      height > 0
-    else { return nil }
-    return (width, height)
-  }
 }

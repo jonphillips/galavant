@@ -1,6 +1,6 @@
 import Dependencies
 import Foundation
-import GalavantImaging
+import ImagingKit
 import GalavantPlaces
 import GalavantSchema
 import SQLiteData

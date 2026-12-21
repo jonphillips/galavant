@@ -11,7 +11,7 @@ import SQLiteData
 /// **Bytes for both sources** (M10 decision): a chosen Unsplash photo is downloaded
 /// and processed exactly like a Photos-library pick, so one storage + render path
 /// serves both. `display`/`thumbnail` hold the compressed tiers produced by
-/// `GalavantImaging.ImageProcessing`; the decoded bitmap is a device-local cache the
+/// `ImagingKit.ImageProcessing`; the decoded bitmap is a device-local cache the
 /// UI re-derives. `sourceURL` is provenance; the photographer fields carry the
 /// Unsplash attribution the ToS requires the UI to display (nil for a Photos pick).
 ///

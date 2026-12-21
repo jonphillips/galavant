@@ -19,7 +19,7 @@ enum CaptureExtraction {
     var location: SharedLocation?
   }
 
-  static func input(from context: NSExtensionContext?) async -> Input {
+  @MainActor static func input(from context: NSExtensionContext?) async -> Input {
     let items = (context?.inputItems as? [NSExtensionItem]) ?? []
     let providers = items.flatMap { $0.attachments ?? [] }
 
@@ -39,7 +39,7 @@ enum CaptureExtraction {
 
   /// A shared place, preferring an Apple Maps `MKMapItem` (a real coordinate + the
   /// persistent `identifier` for free) over a vCard (geocoded from its address).
-  private static func location(from providers: [NSItemProvider]) async -> SharedLocation? {
+  @MainActor private static func location(from providers: [NSItemProvider]) async -> SharedLocation? {
     for provider in providers where provider.canLoadObject(ofClass: MKMapItem.self) {
       if let location = await mapItemLocation(provider) {
         return location
@@ -59,7 +59,7 @@ enum CaptureExtraction {
   /// Bridge `NSItemProvider`'s completion-handler `loadObject` (the async overload
   /// doesn't apply to `MKMapItem` here) to async, mapping to the Sendable
   /// `SharedLocation` *inside* the handler — `MKMapItem` itself isn't Sendable.
-  private static func mapItemLocation(_ provider: NSItemProvider) async -> SharedLocation? {
+  @MainActor private static func mapItemLocation(_ provider: NSItemProvider) async -> SharedLocation? {
     await withCheckedContinuation { continuation in
       provider.loadObject(ofClass: MKMapItem.self) { object, _ in
         continuation.resume(returning: (object as? MKMapItem).map(sharedLocation(from:)))

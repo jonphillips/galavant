@@ -17,6 +17,8 @@ settings:
 packages:
   GalavantLibrary:
     path: GalavantLibrary
+  ImagingKit:
+    path: ../jon-platform/packages/ImagingKit
   WebExtractorKit:
     path: ../jon-platform/packages/WebExtractorKit
   LLMClientKit:
@@ -117,8 +119,8 @@ targets:
         product: GalavantSchema
       - package: GalavantLibrary
         product: GalavantPlaces
-      - package: GalavantLibrary
-        product: GalavantImaging
+      - package: ImagingKit
+        product: ImagingKit
       - package: GalavantLibrary
         product: GalavantChat
       - package: GalavantLibrary
