@@ -3,6 +3,12 @@
 History, newest first. The PR that completes a dispatch adds its entry naming its branch
 (jon-platform ADR-0005 D5). No dispatch reads this file.
 
+## 2026-12-21 — A wider dossier panel over the map (`effort/dossier-panel-width`)
+
+- **Result:** Widened the shared dossier panel from 360 to 410 points; map framing reserves 422 points through the existing derived calculation.
+- **Verification:** Ran against 8ee5035 (pushed to origin/effort/dossier-panel-width). Passed: xcodebuild test-without-building -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -only-testing:GalavantTests -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO; xcodebuild build-for-testing -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO; swift test --package-path GalavantMCP; swift test --package-path GalavantLibrary; swiftlint lint --strict; xcodebuild build-for-testing -project Galavant.xcodeproj -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -derivedDataPath /tmp/galavant-dd-codex -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO. Failed: none. The drift check passed; headless GalavantTests passed 86 tests in 19 suites with one known issue. The accessory layout and panel width await the iPad device pass.
+- **Owed:** dossier-panel-width's device gate, in [device-passes.md](device-passes.md).
+
 ## 2026-12-14 — Booking reminders are a Calendar event you add (`effort/booking-calendar-reminder`)
 
 - **Result:** Added a tap-driven Calendar event editor for future booking openings and removed device-local booking notifications.

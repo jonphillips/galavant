@@ -4,7 +4,7 @@
 360 to 410 points, so a place's dossier reads with fewer wrapped lines. The map's reserved trailing space follows from the
 width, as it does now. Bright Lights adopts the same panel at the same width. No schema change, so no CloudKit deploy.
 
-**Read first:** the archived [`guide-dossier-panel`](archive/guide-dossier-panel.md) brief (Part 2 set 360 points).
+**Read first:** the archived [`guide-dossier-panel`](guide-dossier-panel.md) brief (Part 2 set 360 points).
 
 ## Why
 
