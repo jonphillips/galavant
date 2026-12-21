@@ -2,8 +2,9 @@ import GalavantSchema
 import SwiftUI
 
 private enum IdeaMapPanelMetrics {
-  // The approved dossier-panel brief sets the panel width, edge inset, and radius.
-  static let width: CGFloat = 360
+  // The dossier-panel-width brief sets the panel width.
+  static let width: CGFloat = 410
+  // The guide-dossier-panel brief sets the edge inset and radius.
   static let inset: CGFloat = 12
   static let cornerRadius: CGFloat = 16
   // The shadow uses the approved corner-radius scale as its visual depth.
