@@ -66,10 +66,11 @@ D3. The PR lists each deleted test with the package test that covers the same ca
 ### Done when
 
 `scripts/check-drift.sh` passes, and the app-target tests (verification.md § App-target tests) pass with their
-"Test run with N tests" count in the PR body. `git grep -n "loaded as? URL" GalavantShare` and
+"Test run with N tests" count in the PR body. `git grep -n "fetchHTML" GalavantShare` and
 `git grep -n "GalavantImaging" -- '*.swift' 'project.yml' 'GalavantLibrary/Package.swift'` print nothing, and so does
 `git grep -nE "enum ImageRanking\b|struct ImageRecommender\b|func imageDimensions" GalavantLibrary/Sources`. D3's
-parity test is in the count. Closeout appends the device gate below.
+parity test is in the count. `git grep -n "loaded as? URL" GalavantShare` matches only step 0's vCard reader, which D1
+leaves alone and Slice 2 deletes (answered on #293). Closeout appends the device gate below.
 
 ### Device gate (Jon)
 
@@ -97,7 +98,8 @@ that duplicate MapPlacesKit's own are deleted, listed in the PR body as in Slice
 
 ### Done when
 
-As Slice 1, and `git grep -n "struct PlaceSearch\b\|enum PlaceSearch\b" GalavantLibrary` prints nothing. Closeout
+As Slice 1, and `git grep -n "struct PlaceSearch\b\|enum PlaceSearch\b" GalavantLibrary` and
+`git grep -n "loaded as? URL" GalavantShare` print nothing (D2 deletes the vCard reader). Closeout
 appends the device gate below.
 
 ### Device gate (Jon)
