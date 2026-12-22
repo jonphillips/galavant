@@ -1,3 +1,4 @@
+import MapPlacesKit
 import CoreLocation
 import GalavantPlaces
 import GalavantSchema
@@ -6,7 +7,7 @@ import SwiftUI
 
 /// A small map editor for a freeform stop. Tapping the map drops a pin; dragging
 /// the pin refines it. The map uses MapKit only at this app-layer boundary, while
-/// named-place lookup below goes through the injectable PlaceSearchModel.
+/// named-place lookup below goes through the injectable MapPlaceSearchModel.
 struct FreeformStopLocationMap: View {
   private struct MapCoordinate: Equatable {
     let latitude: Double
@@ -113,12 +114,12 @@ struct FreeformStopLocationMap: View {
 
 struct FreeformStopLocationSearchView: View {
   let onSelect: (Place) -> Void
-  @State private var search: PlaceSearchModel
+  @State private var search: MapPlaceSearchModel
   @Environment(\.dismiss) private var dismiss
 
   init(initialQuery: String = "", onSelect: @escaping (Place) -> Void) {
     self.onSelect = onSelect
-    let search = PlaceSearchModel()
+    let search = MapPlaceSearchModel()
     search.query = initialQuery
     _search = State(initialValue: search)
   }
@@ -129,7 +130,7 @@ struct FreeformStopLocationSearchView: View {
       Button {
         Task {
           guard let place = await search.resolve(result) else { return }
-          onSelect(place)
+          onSelect(Place(place))
           dismiss()
         }
       } label: {

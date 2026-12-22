@@ -3,6 +3,7 @@ import Foundation
 import GalavantCapture
 import GalavantSchema
 import MapKit
+import MapPlacesKit
 
 /// The resolved location for a captured page: a coordinate, plus everything else
 /// the Apple Maps hit knew (name, address, region, kind, phone, link) so the draft
@@ -272,11 +273,11 @@ extension PlaceMatcher: DependencyKey {
     },
     search: { query in
       // Reuse the tuned worldwide natural-language search from PlaceSearchClient.
-      (try? await PlaceSearchClient.liveValue.search(query, .worldwide)) ?? []
+      (try? await MapPlaceSearchClient.liveValue.search(query, .worldwide))?.map(Place.init) ?? []
     },
     recommendationSearch: { query, regions in
-      let scope: PlaceSearchScope = regions.isEmpty ? .worldwide : .biasedRegions(regions)
-      return (try? await PlaceSearchClient.liveValue.search(query, scope)) ?? []
+      let scope: MapPlaceSearchScope = regions.isEmpty ? .worldwide : .biasedRegions(regions.map(MapPlaceRegion.init))
+      return (try? await MapPlaceSearchClient.liveValue.search(query, scope))?.map(Place.init) ?? []
     },
     lookupNear: { query, coordinate in
       // The enrichment pass: a tight, region-biased POI search around the point we

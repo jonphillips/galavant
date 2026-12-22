@@ -1,3 +1,4 @@
+import MapPlacesKit
 import GalavantPlaces
 import GalavantSchema
 import WebExtractorKit
@@ -9,7 +10,7 @@ import UniformTypeIdentifiers
 
 struct IdeaFormView: View {
   @State private var model: IdeaFormModel
-  @State private var search: PlaceSearchModel
+  @State private var search: MapPlaceSearchModel
   @Environment(\.dismiss) private var dismiss
   @Environment(\.openURL) private var openURL
   @FocusState private var tagFieldFocused: Bool
@@ -24,7 +25,7 @@ struct IdeaFormView: View {
     onSave: (@MainActor (Idea.ID) async -> Void)? = nil
   ) {
     _model = State(initialValue: IdeaFormModel(draft: draft))
-    _search = State(initialValue: PlaceSearchModel(regions: searchRegions))
+    _search = State(initialValue: MapPlaceSearchModel(regions: searchRegions.map(MapPlaceRegion.init)))
     self.saveTitle = saveTitle
     self.onSave = onSave
   }
@@ -60,7 +61,7 @@ struct IdeaFormView: View {
               Button {
                 Task {
                   guard let place = await search.resolve(result) else { return }
-                  model.setLocation(place)
+                  model.setLocation(Place(place))
                   search.query = ""
                 }
               } label: {

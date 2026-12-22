@@ -3,12 +3,13 @@
 **Status:** Ready · **Summary:** Galavant still runs its own copies of four packages lifted out of it. Slice 1
 moves the share extension's page input onto WebExtractorKit's `SharedWebPage`, which fixes a live bug (sharing a
 bare URL captures nothing), and swaps the ImagingKit copy and PageImagesKit's ranking half for the packages (D3 keeps the parser's image passes). Slice 2
-swaps place search and the location share onto MapPlacesKit. No schema, sync or export change.
+swaps place search onto MapPlacesKit. The location share keeps Galavant's own readers (D2). No schema, sync or export change.
 
 **Implements:** jon-platform [`docs/audits/2026-12-12-convergence-audit.md`](https://github.com/jonphillips/jon-platform/blob/main/docs/audits/2026-12-12-convergence-audit.md)
 candidate 1, and the `EXTRACTION-NOTES.md` rows that record these lifts as moves. Branch `effort/shared-package-adoption`,
-one PR per slice. No jon-platform change: every package already has what Galavant needs, and Bright Lights is
-already its consumer.
+one PR per slice. No jon-platform change. Each package already covers what Galavant needs from it, and Bright
+Lights already consumes each one. The exception is MapPlacesKit's share candidate, which has a different contract,
+so Slice 2 leaves Galavant's location readers in place (answered on #294).
 
 ## Why
 
@@ -84,7 +85,7 @@ D3. The PR lists each deleted test with the package test that covers the same ca
 `git grep -n "GalavantImaging" -- '*.swift' 'project.yml' 'GalavantLibrary/Package.swift'` print nothing, and so does
 `git grep -nE "enum ImageRanking\b|struct ImageRecommender\b|func imageDimensions" GalavantLibrary/Sources`. D3's
 parity test is in the count. `git grep -n "loaded as? URL" GalavantShare` matches only step 0's vCard reader, which D1
-leaves alone and Slice 2 deletes (answered on #293). Closeout appends the device gate below.
+leaves alone (answered on #293). It stays in Slice 2 as well (D2, answered on #294). Closeout appends the device gate below.
 
 ### Device gate (Jon)
 
@@ -99,22 +100,45 @@ shows the page's place, not an empty capture. Then share the same page from Safa
    `GalavantPlaces/PlaceSearch.swift` and `PlaceSearchCompletion.swift`; callers use `MapPlaceSearch` and the
    package's `PlaceSearchCompletion`. Galavant-only meaning (how a result becomes a Galavant place) stays in
    `GalavantPlaces` as a mapping from `MapPlace`, not as a second search.
-2. **The location share reads `MapPlaceShareCandidate.from(providers)`.** `CaptureExtraction`'s step 0 maps the
-   returned `MapPlace` into `SharedLocation`, and its own Maps-item and vCard readers are deleted. `SharedLocation`
-   stays: it's what the capture pipeline is seeded with (ADR-0020).
+
+   The architect diffed the two copies with renames normalized (answered on #294). Search, completion and
+   suggestion merging are the same code. Two things differ, and the mapping covers both. `Place.kind:
+   IdeaKind?` comes from `MapPlace.pointOfInterestCategory` through the same
+   `IdeaKind(pointOfInterestCategoryRawValue:)` that `Place.init(mapItem:)` uses today. Galavant's
+   `MapRegion` maps to `MapPlaceRegion`, which has the same four fields. `Place` stays as Galavant's value
+   type, keeping `ideaCapture(id:)`, and gains `init(_: MapPlace)`. So `PlaceMatcher`, `CaptureModel` and the
+   views keep the type they use today.
+
+   `Galavant/MapPlaceResolver.swift` goes too. Its callers use the package's `MapPlaceResolver` and map the
+   result with that same initializer. One difference is accepted: the resolver's fallback name "Pinned
+   Location" loses its `String(localized:)`. Galavant has no string catalog, so nothing changes on screen.
+   Galavant's targets are iOS-only, so the package's `#if os(iOS)` branch is the one that runs.
+2. **The location share keeps Galavant's readers** (answered on #294). `CaptureExtraction`'s step 0, its
+   Maps-item reader and its vCard reader all stay as they are. `MapPlaceShareCandidate` has a different
+   contract, and Galavant's is the one capture depends on. Galavant passes a vCard's street, city, state,
+   postal code and country through as separate fields and leaves geocoding to the capture matcher, so a named
+   vCard with no address still captures by name. The package geocodes in the extension and returns nil
+   without an address. Its `MapPlace` keeps one formatted address and one region name, and a nameless Maps
+   item comes back named "Location". Collapsing those fields is a semantic-fidelity loss (jon-platform
+   `semantic-fidelity.md`). Adapting the package would mean adding structured address fields to `MapPlace`
+   for Bright Lights as well, which is a jon-platform change this effort rules out. That's two small readers
+   for a cost Bright Lights doesn't need to pay. The architect records this divergence in jon-platform's
+   `EXTRACTION-NOTES.md`. That's not this PR's job.
 3. **Parity, not features.** The package's extra point-of-interest search is available, but no screen changes what
    it searches for in this slice. If the package lacks something Galavant's copy does, stop and ask in the PR.
 
 ### Tests
 
-`SharedLocationCaptureTests` keeps passing, with a test for the `MapPlace` → `SharedLocation` mapping. Search tests
-that duplicate MapPlacesKit's own are deleted, listed in the PR body as in Slice 1.
+`SharedLocationCaptureTests` keeps passing unchanged (D2 leaves its readers alone). Add a test for the
+`MapPlace` → `Place` mapping: a known POI category gives its `IdeaKind`, and an unknown one gives nil. Search tests
+that duplicate MapPlacesKit's own are deleted, listed in the PR body as in Slice 1. A test of Galavant's mapping
+or of `PlaceSearchModel` behavior that the package's tests don't cover moves onto the package types.
 
 ### Done when
 
-As Slice 1, and `git grep -n "struct PlaceSearch\b\|enum PlaceSearch\b" GalavantLibrary` and
-`git grep -n "loaded as? URL" GalavantShare` print nothing (D2 deletes the vCard reader). Closeout
-appends the device gate below.
+As Slice 1, and `git grep -nwE "class PlaceSearchModel|struct PlaceSearchClient|struct PlaceSearchViewport|struct PlaceSuggestion|enum PlaceSearchResult" GalavantLibrary` (`-w`, not `\b`, which this git's `-E` ignores, so the grep passes even while the types still exist)
+and `git ls-files Galavant/MapPlaceResolver.swift` print nothing. `git grep -n "loaded as? URL" GalavantShare`
+still matches step 0's vCard reader (D2). Closeout appends the device gate below.
 
 ### Device gate (Jon)
 

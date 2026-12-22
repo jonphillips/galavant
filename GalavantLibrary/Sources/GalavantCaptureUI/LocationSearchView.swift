@@ -1,3 +1,4 @@
+import MapPlacesKit
 import GalavantPlaces
 import SwiftUI
 
@@ -5,12 +6,12 @@ import SwiftUI
 /// automatic Apple Maps match is a best-effort guess — it can land on a junk hit
 /// or, for pages with only a bare name (koancph.dk), come up empty — so the user
 /// needs a way to search and pick the right place. Reuses the package's debounced
-/// `PlaceSearchModel`/`PlaceSearchClient`; tapping a result applies it to the
+/// `MapPlaceSearchModel`/`MapPlaceSearchClient`; tapping a result applies it to the
 /// capture draft and pops back. Internal to `GalavantCaptureUI` — `CaptureConfirmView`
 /// pushes it.
 struct LocationSearchView: View {
   @Bindable var model: CaptureModel
-  @State private var search = PlaceSearchModel()
+  @State private var search = MapPlaceSearchModel()
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
@@ -18,7 +19,7 @@ struct LocationSearchView: View {
       Button {
         Task {
           guard let place = await search.resolve(result) else { return }
-          model.useLocation(place)
+          model.useLocation(Place(place))
           dismiss()
         }
       } label: {

@@ -1,3 +1,4 @@
+import MapPlacesKit
 import GalavantSchema
 import GalavantPlaces
 import MapKit
@@ -385,7 +386,7 @@ struct TripCanvasMapView: View {
       return
     }
     guard let feature = mapSelection.feature, feature.kind == .pointOfInterest else { return }
-    let place = await MapPlaceResolver.place(for: feature)
+    let place = Place(await MapPlaceResolver.place(for: feature))
     guard !Task.isCancelled else { return }
     await model.mapPlaceTapped(place)
     guard !Task.isCancelled else { return }

@@ -3,6 +3,12 @@
 History, newest first. The PR that completes a dispatch adds its entry naming its branch
 (jon-platform ADR-0005 D5). No dispatch reads this file.
 
+## 2026-12-21 — Adopt MapPlacesKit for place search (`effort/shared-package-adoption-s2`)
+
+- **Result:** Search and map feature resolution use MapPlacesKit, with Galavant mappings preserving place and region facts. Location shares retain their existing readers as the architect directed.
+- **Verification:** Ran against 6572d1c (pushed to origin/effort/shared-package-adoption-s2). Passed: xcodebuild test-without-building -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -only-testing:GalavantTests -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO; xcodebuild build-for-testing -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO; swift test --package-path GalavantMCP; swift test --package-path GalavantLibrary; swiftlint lint --strict; swift test --package-path GalavantLibrary --filter MapPlaceMappingTests. Failed: none. GalavantTests: 86 passed, one known issue; mapping tests: 2 passed; check-drift passed.
+- **Owed:** shared-package-adoption S2's device gate, in [device-passes.md](device-passes.md).
+
 ## 2026-12-21 — Adopt shared page input and imaging packages (`effort/shared-package-adoption-s1`)
 
 - **Result:** Use SharedWebPage for page shares and shared imaging and image-ranking packages, retaining parser passes with parity coverage and accepting the documented non-2xx and uppercase CSS changes.

@@ -1,3 +1,4 @@
+import MapPlacesKit
 import Dependencies
 import Foundation
 import GalavantCapture
@@ -29,7 +30,7 @@ public final class CaptureModel {
   @ObservationIgnored @Dependency(\.defaultDatabase) private var database
   @ObservationIgnored @Dependency(\.placeMatcher) private var placeMatcher
   #if DEBUG
-    @ObservationIgnored @Dependency(\.placeSearch) private var placeSearch
+    @ObservationIgnored @Dependency(\.mapPlaceSearch) private var placeSearch
   #endif
   @ObservationIgnored @Dependency(\.placeIntelligence) private var placeIntelligence
   @ObservationIgnored @Dependency(\.imageFetcher) private var imageFetcher
@@ -219,7 +220,7 @@ public final class CaptureModel {
       var candidates: [CaptureDiagnostics.ScoredCandidate] = []
       if !query.isEmpty {
         do {
-          let hits = try await placeSearch.search(query, .worldwide)
+          let hits = try await placeSearch.search(query, .worldwide).map(Place.init)
           candidates = hits.map { place in
             CaptureDiagnostics.ScoredCandidate(
               name: place.name,
