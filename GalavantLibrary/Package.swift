@@ -8,7 +8,6 @@ let package = Package(
     .library(name: "GalavantSchema", targets: ["GalavantSchema"]),
     .library(name: "GalavantPlaces", targets: ["GalavantPlaces"]),
     .library(name: "GalavantCapture", targets: ["GalavantCapture"]),
-    .library(name: "GalavantImaging", targets: ["GalavantImaging"]),
     .library(name: "GalavantAI", targets: ["GalavantAI"]),
     .library(name: "GalavantChat", targets: ["GalavantChat"]),
     .library(name: "GalavantCaptureUI", targets: ["GalavantCaptureUI"]),
@@ -21,6 +20,8 @@ let package = Package(
     // The app-agnostic in-app browser, lifted out to jon-platform as a shared
     // package (jon-platform ADR-0002); consumed by local path.
     .package(path: "../../jon-platform/packages/WebExtractorKit"),
+    .package(path: "../../jon-platform/packages/ImagingKit"),
+    .package(path: "../../jon-platform/packages/PageImagesKit"),
     // The app-agnostic model-access boundary, lifted out to jon-platform as a
     // shared package; consumed by local path.
     .package(path: "../../jon-platform/packages/LLMClientKit"),
@@ -104,7 +105,8 @@ let package = Package(
       dependencies: [
         "GalavantSchema",
         "GalavantCapture",
-        "GalavantImaging",
+        .product(name: "ImagingKit", package: "ImagingKit"),
+        .product(name: "PageImagesKit", package: "PageImagesKit"),
         .product(name: "GRDB", package: "GRDB.swift"),
         .product(name: "LLMClientKit", package: "LLMClientKit"),
         .product(name: "WebExtractorKit", package: "WebExtractorKit"),
@@ -119,6 +121,8 @@ let package = Package(
         "GalavantPlaces",
         "GalavantSchema",
         "GalavantCapture",
+        .product(name: "ImagingKit", package: "ImagingKit"),
+        .product(name: "PageImagesKit", package: "PageImagesKit"),
         .product(name: "LLMClientKit", package: "LLMClientKit"),
         .product(name: "CustomDump", package: "swift-custom-dump"),
         .product(name: "DependenciesTestSupport", package: "swift-dependencies"),
@@ -136,18 +140,10 @@ let package = Package(
     ),
     .testTarget(
       name: "GalavantCaptureTests",
-      dependencies: ["GalavantCapture", "GalavantSchema"]
-    ),
-    // Pure image processing: bytes → resized/compressed display + thumbnail.
-    // ImageIO/CoreGraphics only — no SwiftUI, no CloudKit, no persistence
-    // (ADR-0009 §2). The clean portfolio-extraction candidate; storage stays in
-    // GalavantSchema. Tested with synthesized bytes (no fixture files).
-    .target(
-      name: "GalavantImaging"
-    ),
-    .testTarget(
-      name: "GalavantImagingTests",
-      dependencies: ["GalavantImaging"]
+      dependencies: [
+        "GalavantCapture", "GalavantSchema",
+        .product(name: "PageImagesKit", package: "PageImagesKit"),
+      ]
     ),
     // The context-aware chat (ADR-0017): an `@Observable` `ChatModel` over the
     // tiered `ModelClient`, seeded with a per-screen `ChatContext`, with pool

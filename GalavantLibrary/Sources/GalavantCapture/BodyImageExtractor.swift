@@ -108,7 +108,7 @@ enum BodyImageExtractor {
   /// stripped. Non-image targets (fonts, svg sprites) are dropped downstream by the
   /// hygiene filter / extension allow-list.
   private static func cssURLs(in css: String) -> [String] {
-    guard css.contains("url(") else { return [] }
+    guard css.range(of: "url(", options: .caseInsensitive) != nil else { return [] }
     let pattern = #"url\(\s*['"]?([^'")]+)['"]?\s*\)"#
     guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive])
     else { return [] }

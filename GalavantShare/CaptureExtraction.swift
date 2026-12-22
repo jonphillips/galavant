@@ -3,6 +3,7 @@ import Foundation
 import GalavantPlaces
 import MapKit
 import UniformTypeIdentifiers
+import WebExtractorKit
 
 /// Pulls the shared item out of the extension context. A *location* share (Apple
 /// Maps map item, then a vCard — ADR-0020) is preferred and seeds the capture
@@ -18,7 +19,7 @@ enum CaptureExtraction {
     var location: SharedLocation?
   }
 
-  static func input(from context: NSExtensionContext?) async -> Input {
+  @MainActor static func input(from context: NSExtensionContext?) async -> Input {
     let items = (context?.inputItems as? [NSExtensionItem]) ?? []
     let providers = items.flatMap { $0.attachments ?? [] }
 
@@ -27,29 +28,8 @@ enum CaptureExtraction {
       return Input(location: location)
     }
 
-    // 1. Rendered DOM from the JS preprocessor.
-    for provider in providers
-    where provider.hasItemConformingToTypeIdentifier(UTType.propertyList.identifier) {
-      guard
-        let loaded = try? await provider.loadItem(
-          forTypeIdentifier: UTType.propertyList.identifier
-        ),
-        let results = loaded as? NSDictionary,
-        let js = results[NSExtensionJavaScriptPreprocessingResultsKey] as? [String: Any]
-      else { continue }
-      let html = js["html"] as? String ?? ""
-      let url = (js["url"] as? String).flatMap(URL.init(string:))
-      if !html.isEmpty { return Input(html: html, url: url) }
-    }
-
-    // 2. Fallback: a bare URL share — fetch the page ourselves.
-    for provider in providers
-    where provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
-      guard
-        let loaded = try? await provider.loadItem(forTypeIdentifier: UTType.url.identifier),
-        let url = loaded as? URL
-      else { continue }
-      return Input(html: await fetchHTML(url), url: url)
+    if let page = await SharedWebPage.from(providers) {
+      return Input(html: page.html ?? "", url: page.url)
     }
 
     return Input()
@@ -59,7 +39,7 @@ enum CaptureExtraction {
 
   /// A shared place, preferring an Apple Maps `MKMapItem` (a real coordinate + the
   /// persistent `identifier` for free) over a vCard (geocoded from its address).
-  private static func location(from providers: [NSItemProvider]) async -> SharedLocation? {
+  @MainActor private static func location(from providers: [NSItemProvider]) async -> SharedLocation? {
     for provider in providers where provider.canLoadObject(ofClass: MKMapItem.self) {
       if let location = await mapItemLocation(provider) {
         return location
@@ -79,7 +59,7 @@ enum CaptureExtraction {
   /// Bridge `NSItemProvider`'s completion-handler `loadObject` (the async overload
   /// doesn't apply to `MKMapItem` here) to async, mapping to the Sendable
   /// `SharedLocation` *inside* the handler — `MKMapItem` itself isn't Sendable.
-  private static func mapItemLocation(_ provider: NSItemProvider) async -> SharedLocation? {
+  @MainActor private static func mapItemLocation(_ provider: NSItemProvider) async -> SharedLocation? {
     await withCheckedContinuation { continuation in
       provider.loadObject(ofClass: MKMapItem.self) { object, _ in
         continuation.resume(returning: (object as? MKMapItem).map(sharedLocation(from:)))
@@ -132,18 +112,6 @@ enum CaptureExtraction {
     return CNContactFormatter.string(from: contact, style: .fullName) ?? ""
   }
 
-  // MARK: - Page fallback
-
-  private static func fetchHTML(_ url: URL) async -> String {
-    var request = URLRequest(url: url)
-    request.setValue(
-      "Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15 "
-        + "(KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1",
-      forHTTPHeaderField: "User-Agent"
-    )
-    guard let (data, _) = try? await URLSession.shared.data(for: request) else { return "" }
-    return String(data: data, encoding: .utf8) ?? ""
-  }
 }
 
 private extension String {

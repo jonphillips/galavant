@@ -2,7 +2,7 @@
 
 **Status:** Ready · **Summary:** Galavant still runs its own copies of four packages lifted out of it. Slice 1
 moves the share extension's page input onto WebExtractorKit's `SharedWebPage`, which fixes a live bug (sharing a
-bare URL captures nothing), and swaps the identical ImagingKit and PageImagesKit copies for the packages. Slice 2
+bare URL captures nothing), and swaps the ImagingKit copy and PageImagesKit's ranking half for the packages (D3 keeps the parser's image passes). Slice 2
 swaps place search and the location share onto MapPlacesKit. No schema, sync or export change.
 
 **Implements:** jon-platform [`docs/audits/2026-12-12-convergence-audit.md`](https://github.com/jonphillips/jon-platform/blob/main/docs/audits/2026-12-12-convergence-audit.md)
@@ -29,6 +29,10 @@ already its consumer.
 1. **The page half of `CaptureExtraction.input(from:)` calls `SharedWebPage.from(providers)`.** Steps 1 and 2 (the
    JS preprocessing results, then the bare-URL fetch) and `fetchHTML` are deleted. A page becomes
    `Input(html: page.html ?? "", url: page.url)`, so a failed fetch behaves as today: the URL arrives with no HTML.
+   A non-2xx response counts as a failed fetch, because `SharedWebPage` drops its body (answered on #293). The old
+   fallback parsed whatever came back, but a 403 or 404 body is a bot challenge or an error page. Seeding a capture
+   from it puts "Just a moment…" or "Page not found" where the place should be. Safari shares are unaffected, since
+   they arrive as the rendered DOM and are never fetched.
    The location half (step 0) is untouched in this slice. `ExtensionPreProcessing.js` stays Galavant's: it already
    returns `html` and `url` under the keys `SharedWebPage` reads. `GalavantShare` declares the `WebExtractorKit`
    product in `project.yml` (verification.md § XcodeGen: an undeclared product drops on regenerate).
@@ -37,11 +41,35 @@ already its consumer.
    `RegionPhotoPicker`, and the app's `IdeaFormModel` and `RecommendationWorkspaceModel`) import `ImagingKit`
    instead, and the targets that import it depend on the package. A Galavant test that covers a case ImagingKit's own
    tests lack moves to `GalavantPlacesTests`, against `ImagingKit`; the rest are deleted with the target.
-3. **The four PageImagesKit copies go.** Delete `GalavantCapture/{BodyImageExtractor,ImageFiltering}.swift` and
-   `GalavantPlaces/{ImageRanking,ImageRecommender}.swift`; their callers import `PageImagesKit`. Where Galavant
-   widened an access modifier or calls something the package keeps internal, stop and ask in the PR
-   (`question-for-architect`). Don't widen the package's API here. Tests follow D2's rule.
+3. **The ranking half of PageImagesKit replaces Galavant's; the parser's image passes stay.** Delete
+   `GalavantPlaces/{ImageRanking,ImageRecommender}.swift`, and replace `PlaceEnricher`'s private
+   `imageDimensions(in:)` with `ImageDimensions.read(_:)` (the two are identical). Their callers import
+   `PageImagesKit`. Tests follow D2's rule. Don't widen the package's API here.
+
+   `GalavantCapture/{BodyImageExtractor,ImageFiltering}.swift` stay, answered on #293. They are passes inside
+   `PageParser` that write into `ParseBuilder`, beside the facts the other passes vote on. The package's only
+   public entry, `PageImageCandidates.urls(inHTML:pageURL:)`, is a separate image-only parse, and it has drifted
+   from Galavant's: its JSON-LD pass reads every node's `image` where Galavant's reads only place nodes (after
+   `cleanedJSON`), it keeps only http(s), and it needs a page URL that `PageParser` treats as optional. Calling
+   it would change which image heads a capture, which D4 forbids. What the two still share, the body sweep and
+   the hygiene filter, is pinned by a parity test instead. In `GalavantCaptureTests` (which gains a
+   `PageImagesKit` test dependency), a body-only fixture holds lazy `data-*` `<img>`, `srcset` and `<picture>`,
+   inline and `<style>` `background-image`, a `data-bg` hook, a `<noscript>` fallback, relative URLs, and
+   URLs the filter drops (a logo, an `.svg`, a tracking pixel). Assert that
+   `PageParser.parse(html:sourceURL:).imageURLs` equals `PageImageCandidates.urls(inHTML:pageURL:)` for the
+   same page URL. A fix to either copy that the other lacks turns it red. That's the seam ledger's trigger to
+   expose the two passes from the package.
+
+   One fix has already drifted (answered on #293). In Galavant's `BodyImageExtractor.cssURLs`, the guard is
+   `css.contains("url(")`, which is case-sensitive, so it throws away `URL(...)` before the case-insensitive regex
+   runs. CSS function names are case-insensitive, and the package's guard is too. Galavant's copy takes the
+   package's guard, `css.range(of: "url(", options: .caseInsensitive) != nil`, and the fixture gains an uppercase
+   `URL(...)` background. Nothing else in the pass changes. The `<noscript>` fallback stays in the body as
+   specified. SwiftSoup parses body `<noscript>` content as elements, so the general `<img>` scan finds it as well
+   as the dedicated pass. That's fine: the test pins what both copies output, not which pass found an image, and
+   both copies carry the same dedicated pass. Add no test seam for it.
 4. **No behavior change apart from the bug.** No call site changes what it passes or what it does with the result.
+   There are two exceptions, both the package's behavior: D1's non-2xx rule, and D3's case-insensitive `url(` guard.
 
 ### Tests
 
@@ -52,9 +80,11 @@ D3. The PR lists each deleted test with the package test that covers the same ca
 ### Done when
 
 `scripts/check-drift.sh` passes, and the app-target tests (verification.md § App-target tests) pass with their
-"Test run with N tests" count in the PR body. `git grep -n "loaded as? URL" GalavantShare` and
-`git grep -n "GalavantImaging" -- '*.swift' 'project.yml' 'GalavantLibrary/Package.swift'` print nothing. Closeout
-appends the device gate below.
+"Test run with N tests" count in the PR body. `git grep -n "fetchHTML" GalavantShare` and
+`git grep -n "GalavantImaging" -- '*.swift' 'project.yml' 'GalavantLibrary/Package.swift'` print nothing, and so does
+`git grep -nE "enum ImageRanking\b|struct ImageRecommender\b|func imageDimensions" GalavantLibrary/Sources`. D3's
+parity test is in the count. `git grep -n "loaded as? URL" GalavantShare` matches only step 0's vCard reader, which D1
+leaves alone and Slice 2 deletes (answered on #293). Closeout appends the device gate below.
 
 ### Device gate (Jon)
 
@@ -82,7 +112,8 @@ that duplicate MapPlacesKit's own are deleted, listed in the PR body as in Slice
 
 ### Done when
 
-As Slice 1, and `git grep -n "struct PlaceSearch\b\|enum PlaceSearch\b" GalavantLibrary` prints nothing. Closeout
+As Slice 1, and `git grep -n "struct PlaceSearch\b\|enum PlaceSearch\b" GalavantLibrary` and
+`git grep -n "loaded as? URL" GalavantShare` print nothing (D2 deletes the vCard reader). Closeout
 appends the device gate below.
 
 ### Device gate (Jon)

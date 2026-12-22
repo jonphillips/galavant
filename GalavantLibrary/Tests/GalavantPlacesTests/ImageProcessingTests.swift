@@ -4,7 +4,7 @@ import ImageIO
 import Testing
 import UniformTypeIdentifiers
 
-@testable import GalavantImaging
+import ImagingKit
 
 @Suite struct ImageProcessingTests {
   @Test("Downscales an oversized image to the display budget, preserving aspect ratio")

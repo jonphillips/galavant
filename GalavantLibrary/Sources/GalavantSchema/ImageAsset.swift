@@ -8,7 +8,7 @@ import SQLiteData
 /// travel-party CloudKit share through that idea.
 ///
 /// `display`/`thumbnail` hold the **compressed** bytes (the canonical, syncable
-/// form, ADR-0009 §5) produced by `GalavantImaging.ImageProcessing`; the decoded
+/// form, ADR-0009 §5) produced by `ImagingKit.ImageProcessing`; the decoded
 /// bitmap is a device-local cache the UI re-derives. `sourceURL` is provenance and
 /// the idempotency key for re-enrichment (don't re-store the same scraped image).
 ///

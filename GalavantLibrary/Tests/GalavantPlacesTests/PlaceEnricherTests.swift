@@ -5,6 +5,7 @@ import Foundation
 import GalavantCapture
 @testable import GalavantSchema
 import ImageIO
+import PageImagesKit
 import SQLiteData
 import Testing
 import UniformTypeIdentifiers
