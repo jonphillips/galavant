@@ -3,6 +3,12 @@
 History, newest first. The PR that completes a dispatch adds its entry naming its branch
 (jon-platform ADR-0005 D5). No dispatch reads this file.
 
+## 2026-12-22 — Hours gate retired, run sheet rewritten (plan PR `plan/run-sheet-after-tests`)
+
+- **Result:** **hours-refresh-fills-weekly-grid** is retired: `IdeaFormHoursRefreshTests` proves both its claims
+  (`gates-to-tests` D4). The run sheet is rewritten against the shortened lines (D6) and now covers all 16 gates.
+- **Verification:** docs only; every owed gate is named by a run-sheet step.
+
 ## 2026-12-22 — Owed device passes covered by tests (`effort/gates-to-tests`)
 
 - **Result:** Tests now prove the steps dropped from seven owed passes. No app code changed.
