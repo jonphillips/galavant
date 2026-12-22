@@ -13,12 +13,13 @@ import Testing
         <img data-src="lazy.jpg" data-original="original.jpg">
         <img srcset="small.jpg 1x, large.jpg 2x">
         <picture><source srcset="picture.webp 1x, picture-large.webp 2x"></picture>
-        <div style="background-image: url('inline.jpg')"></div>
+        <div style="background-image: URL('inline.jpg')"></div>
         <div data-bg="background.jpg"></div>
         <noscript><img src="fallback.jpg"></noscript>
         <img src="logo.png"><img src="drawing.svg"><img src="1x1.png">
       </body></html>
       """
+    // SwiftSoup's general img scan also sees the body noscript fallback.
     let images = PageParser.parse(html: html, sourceURL: pageURL).imageURLs
     #expect(images == PageImageCandidates.urls(inHTML: html, pageURL: pageURL))
     #expect(images.map(\.lastPathComponent) == [
