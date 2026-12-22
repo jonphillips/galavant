@@ -131,4 +131,62 @@ struct CalendarReconciliationAccessTests {
       #expect(after.1?.status == .scheduled)
     }
   }
+
+  @Test(.dependencies {
+    $0.date = .constant(Date(timeIntervalSince1970: 1_700_000_000))
+    $0.uuid = .incrementing
+  })
+  @MainActor
+  func twoDeviceReadsShareOneConstraintAcrossFreshModels() async throws {
+    let start = Date(timeIntervalSince1970: 1_850_000_000)
+    let trip = try await database.write { db in
+      try Trip.create(name: "Rome", certainty: .dated(start: start), lengthInDays: 3, in: db)
+    }
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+    let day = CalendarCivilDate(start, calendar: calendar)
+    let eventStart = try #require(CalendarCivilDateTime(date: day, hour: 15, minute: 0))
+    let eventEnd = try #require(CalendarCivilDateTime(date: day, hour: 16, minute: 0))
+    let device = Mutex("device-a")
+    try await withDependencies {
+      $0.placeMatcher = PlaceMatcher(geocode: { _ in nil }, search: { _ in [] })
+      $0.calendarSelectionStore = CalendarSelectionStore(calendarID: { "shared" }, setCalendarID: { _ in })
+      $0.calendarIngestionClient = CalendarIngestionClient(
+        requestFullAccess: { true }, hasFullAccess: { true },
+        calendars: { [CalendarSource(id: "shared", title: "Shared")] },
+        events: { _, _ in
+          let id = device.withLock { $0 }
+          return [CalendarObservedEvent(
+            id: id, eventIdentifier: id, externalIdentifier: "dentist-server", title: "Dentist 15:00",
+            temporal: .floating(start: eventStart, end: eventEnd), calendarTitle: "Shared")]
+        },
+        event: { _ in nil }, eventsWithExternalIdentifier: { _ in [] },
+        hasCalendarItemsWithExternalIdentifier: { _ in false })
+    } operation: {
+      let empty = TripPlan(entries: [], ideasByID: [:], lengthInDays: 3)
+      let first = CalendarReconciliationModel()
+      await first.refresh(trip: trip, plan: empty)
+      #expect(first.state == .loaded)
+      let firstRows = try await database.read { db in
+        try CalendarTripConstraint.where { $0.tripID.eq(trip.id) }.fetchAll(db)
+      }
+      #expect(firstRows.map(\.title) == ["Dentist 15:00"])
+      device.withLock { $0 = "device-b" }
+      let second = CalendarReconciliationModel()
+      let plan = TripPlan(entries: [], ideasByID: [:], lengthInDays: 3, calendarConstraints: firstRows)
+      await second.refresh(trip: trip, plan: plan)
+      #expect(second.state == .loaded)
+      let secondRows = try await database.read { db in
+        try CalendarTripConstraint.where { $0.tripID.eq(trip.id) }.fetchAll(db)
+      }
+      #expect(secondRows == firstRows)
+      let fresh = CalendarReconciliationModel()
+      await fresh.refresh(trip: trip, plan: plan)
+      let finalRows = try await database.read { db in
+        try CalendarTripConstraint.where { $0.tripID.eq(trip.id) }.fetchAll(db)
+      }
+      #expect(fresh.state == .loaded)
+      #expect(finalRows == firstRows)
+    }
+  }
 }
