@@ -28,7 +28,7 @@ else
     else
       classes="$(while IFS= read -r path; do
         case "$path" in
-          GalavantUITests/*.swift)
+          (GalavantUITests/*.swift)
             if [[ -f "$path" ]]; then class="${path##*/}"; printf '%s\n' "${class%.swift}"; fi ;;
         esac
       done <<< "$changed" | LC_ALL=C sort -u | tr '\n' ' ' | sed 's/ $//')"
