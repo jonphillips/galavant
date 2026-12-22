@@ -39,7 +39,6 @@ passes when both lack a field.
 - **M7 calendar dogfood** (risk) (ADR-0034, still *proposed*). TestFlight, iPhone and iPad, a shared iCloud calendar you both see and a dated scratch trip; name the test events so Wendy ignores them, and delete them at the end. On the iPhone, the trip → Reconcile Calendar → allow Full access → choose that calendar. In Calendar add "Call Tax Advisor" on Day 2 at 10:00 → Refresh → it's under No Itinerary Match, and a clock row shows on Day 2. Add an event named for a restaurant already on Day 2, with its location → it links to that stop. Move that event to Day 3 → a Plan Repair → Mark Repair Resolved → Resolved on the iPad too. Add "Dentist 15:00" → Refresh on the iPhone, then on the iPad → exactly one Dentist row; delete it in Calendar → Refresh both → gone on both. Ignore "Call Tax Advisor" → it leaves the itinerary with no "Reading shared calendars…" flash. Set Galavant's calendar access below Full in iOS Settings → the sheet says Full access is unavailable, and the constraints stay. When this passes, ADR-0034 flips to accepted.
 - **day-design-writes-in-place:** (risk) TestFlight, iPad and the other phone, a scratch trip of five dated days. Set a summary on every day and zones on days 2 and 4 on the iPad → both appear on the phone. Drag day 1 to day 4 → the summaries and zones follow on the phone. Settings → Sync on both → Up to date and zero not-applied records. Compare every summary and time zone for Eastern France and Bavaria/Dolomites on both devices → report any differences. ([brief](efforts/archive/day-design-writes-in-place.md))
 - **handoff-menu-adoption:** (feel) TestFlight, iPad then iPhone, on a trip: Open the AI menu → it shows AI with sparkles and the other trailing toolbar items remain. Open Hand off → both Get Recommendations and Summarize Conversation appear. Tap Ask now → chat opens and the item shows a checkmark; tap it again → chat closes. ([brief](efforts/archive/handoff-menu-adoption.md))
-- **hours-refresh-fills-weekly-grid:** (risk) TestFlight, iPad. Open the idea from the 2026-12-13 screenshot → Edit → Refresh hours → Weekly hours fills Wednesday–Sunday with lunch and Monday–Sunday with the afternoon and dinner sittings, without closing the form. Hand-edit one weekday, Save, Edit again → Refresh hours asks first; Cancel keeps your edit. ([brief](efforts/archive/hours-refresh-fills-weekly-grid.md))
 - **booking-calendar-reminder:** (risk) TestFlight, iPad then your iPhone. Open a trip → To Book → an Opens later dinner (set Booking opens to 35 minutes from now if none has one) → Add to Calendar → choose the shared calendar → Add → the event appears in Calendar on your iPhone, and its alert fires → delete the test event. Judge whether 30 minutes is the right lead. ([brief](efforts/archive/booking-calendar-reminder.md))
 - **CloudSyncKit SQLiteData upgrade:** (risk) Before installing the new build on Jon’s iPhone, record trip, idea, and booking counts. After launch, Settings → Sync reads Up to date and the counts match; an edit made on the phone appears on another device. ([Galavant #288](https://github.com/jonphillips/galavant/pull/288))
 - **A wider dossier panel (`dossier-panel-width`).** (feel) On the iPad, TestFlight build. Open the Region guide and tap a card: the panel is visibly wider, and its name and Edit fit on one line. Tap a pin at the right of the map: it sits clear of the panel. Do the same in Ideas. **Then judge:** is it the right width, or should it go to 430? ([brief](efforts/archive/dossier-panel-width.md))
@@ -54,119 +53,57 @@ None.
 
 ## Run sheet
 
-The gates above as four sittings, rewritten 2026-12-12 after jon-platform's device-pass triage
-([2026-12-12-device-pass-triage.md](../../jon-platform/docs/reviews/2026-12-12-device-pass-triage.md)), against `main`
-at 15de9e4. Each step ends with the gates it serves, and a gate clears once every step that names it passes. Report a
-sitting as "all pass", or give the step numbers that didn't, with a screenshot. Steps are paragraphs, not a list, so
-`jon-todo` counts only the gates.
-
-**Already done:** Production's schema matches Development (checked 2026-12-09), and TestFlight 0.2.0 (576) is current.
-Install it on the iPad, your iPhone and Wendy's phone first.
+The gates above in the order that saves the most time, as four sittings (rewritten 2026-12-22, after `gates-to-tests`
+moved the steps a test can prove out of them). Each step names a gate to run as written above, and says only what the
+order changes. Report a sitting as "all pass", or give the step numbers that didn't, with a screenshot. Steps are
+paragraphs, not a list, so `jon-todo` counts only the gates.
 
 ### 1 · Your iPhone and the iPad (about 45 minutes)
 
-**1.1** Finding 2026-12-13: your iPhone read **Sync error**, "Couldn't check which records have synced."
-`sync-check-says-why` makes it show the real error; rerun 1.1 and 1.6–1.7 after it ships. On the iPad and your iPhone,
-Settings → Sync → "Up to date". Any count is a finding: screenshot it, and don't
-retry it away. *(Sync failure status and retry)*
+**1.1** Before you update the iPhone, write down its trip, idea and booking counts. Then install the current TestFlight
+build on the iPad, your iPhone and Wendy's phone. *(CloudSyncKit SQLiteData upgrade)*
 
-**1.2** Retired 2026-12-13: booking reminders become a Calendar event you add (ADR-0056 D11), and that slice brings
-its own gate. *(booking-opens S2, retired)*
+**1.2** Settings → Sync on the iPad and your iPhone → "Up to date", and the iPhone's counts match. Edit an idea on the
+iPhone → it appears on the iPad. *(CloudSyncKit SQLiteData upgrade; Sync failure status and retry)*
 
-**1.3** Done 2026-12-13 (your phone, Production and Galavant Dev). *(iCloud identity readings)*
+**1.3** Run **booking-calendar-reminder** up to Add. With the opening 35 minutes away, the first alert fires about 5
+minutes after you add it, and the second at the opening, so leave the test event until both have. Do this before 1.5,
+which takes the iPhone offline. *(booking-calendar-reminder)*
 
-**1.4** Passed 2026-12-13. *(backup-variant)*
+**1.4** Run **shared-package-adoption S1** and **S2** on the iPhone. *(shared-package-adoption S1 and S2)*
 
-**1.5** On the iPad, Eastern France → flick the whole-trip itinerary top to bottom and back → it never locks up. Tap
-a stay label, a day chip, then All → no freeze, and the list lands where it should. Rows show sequence numbers,
-connector times, the "N options" controls, and the overlap triangle. Under a day lens, drag an Anytime stop → it stays;
-Move Earlier and Move Later are disabled at the ends. Rename a stop's idea → the itinerary shows it without
-reopening. Lengthen the trip and shorten it back → days appear and go. Flick Bavaria/Dolemites too. If either hitches,
-record a Time Profiler trace on a Dev build. *(Plan snapshot)*
+**1.5** Put the iPhone in Airplane mode, edit an idea on it, and leave it for 30 minutes. *(Sync failure status and
+retry)*
 
-**1.6** Put the iPhone in Airplane mode, edit an idea on it, and leave it. *(Sync failure status and retry)*
+**1.6** On the iPad, run **Plan snapshot**, except Wendy's edit, which is 4.4. *(Plan snapshot)*
 
-**1.7** At least 30 minutes later → the iPhone's Settings → Sync reads "1 item hasn't synced", naming the idea. Turn
-the network back on → "Up to date", with or without Retry; the not-applied count is zero, or the detail says what's
-stuck. *(Sync failure status and retry)*
+**1.7** Still on the iPad, look at the AI menu (**handoff-menu-adoption**) and the dossier panel (**A wider dossier
+panel**). The AI menu needs a look on the iPhone too. *(handoff-menu-adoption; A wider dossier panel)*
+
+**1.8** After the 30 minutes, the iPhone's Settings → Sync reads "1 item hasn't synced" and names the idea. Turn the
+network back on → "Up to date". *(Sync failure status and retry)*
 
 ### 2 · ChatGPT (about 30 minutes)
 
-**2.1** Run **Chat access, one pass** as written above, up to Wendy's phone; her part is 3.6. *(Chat access, one pass)*
+**2.1** Run **Chat access, one pass**, except Wendy's phone, which is 4.6. *(Chat access, one pass)*
 
-### 3 · With Wendy (both phones side by side, about 30 minutes)
+### 3 · The calendar (iPhone and iPad, about 15 minutes)
 
-**3.1** On her phone, Settings → Sync → "Up to date". Each trip's title, dates and stays read the same on her phone,
-yours and the iPad; re-save any that differ from the device with the right version. *(Sync failure status and retry,
-Trips match on every device)*
+**3.1** Run **M7 calendar dogfood**. When it passes, ADR-0034 flips to accepted. *(M7 calendar dogfood)*
 
-**3.2** She creates an idea, edits it, and deletes another → each shows on your phone; you do the same → each shows on
-hers. She adds a header image to an idea → it shows on yours; one you add shows on hers. On a dated trip, pin a dated
-reservation and move the trip's start date → it keeps its calendar date on both phones; move the start back. *(M5
-real-device gate)*
+### 4 · With Wendy (both phones and the iPad, about 40 minutes)
 
-**3.3** Run **Launch-lock crash, the device half** as written above. *(Launch-lock crash)*
+**4.1** On her phone, Settings → Sync → "Up to date". Then run **Trips match on every device**. *(Sync failure status and
+retry; Trips match on every device)*
 
-**3.4** With a trip's itinerary open on your phone, she edits a stop → it arrives without reopening. *(Plan snapshot)*
+**4.2** Run **M5 real-device gate**. *(M5 real-device gate)*
 
-**3.5** Run **Filling slots from the guide, the data half** with her phone as the other device. *(Filling slots
-from the guide)*
+**4.3** Run **Launch-lock crash, the device half**. *(Launch-lock crash)*
 
-**3.6** The options staged in sitting 2 are under Consider on her phone, and her Evaluate has no From Chat section.
-Then Settings → Planners → iCloud identity → **Copy** on her phone → send it to the architect. She only reads.
-*(Chat access, one pass; iCloud identity readings)*
+**4.4** With a trip's itinerary open on the iPad, she edits a stop → it arrives without reopening. *(Plan snapshot)*
 
-**3.7** When `day-design-writes-in-place` lands, its gate belongs in this sitting too: it checks day summaries and
-time zones reach her phone after a day drag.
+**4.5** Run **Filling slots from the guide** and **day-design-writes-in-place** with her phone as the other device.
+*(Filling slots from the guide; day-design-writes-in-place)*
 
-### 4 · The calendar (iPhone and iPad, about 75 minutes)
-
-Use a shared iCloud calendar you both see, not On My iPhone, and a dated scratch trip with a region in Central
-Europe, say Rome next month. Name the test events so Wendy knows to ignore them, and delete them at the end. On the
-iPhone, the trip → **Reconcile Calendar** → allow Full access → choose that calendar under Calendar to Read.
-*(every step here: M7 calendar dogfood)*
-
-**4.1** In Calendar, add "Call Tax Advisor", Day 2, 10:00–11:00, no location → Refresh → it's under No Itinerary
-Match, and a clock row shows on Day 2 in the itinerary and the day lens, not as an idea or pin. Rename it "Call
-Accountant" at 13:00–14:00 → the same row updates. Move it to Day 3 at 09:00 → it moves, still one row. Move it two
-weeks past the trip → it leaves the itinerary and stays in Calendar; move it back → it returns on the right day.
-
-**4.2** Add an all-day "Tax filing deadline" on Day 1, and a timed 10:00 event shown as Free → the all-day row is at
-the top of Day 1, and the free one reads "Marked free in Calendar". Add a daily all-day "Morning check-in" across the
-trip → one row a day; give the series a time → one timed row a day, no all-day leftovers.
-
-**4.3** Add an event named for a restaurant already on Day 2, with its location → it links to that stop and makes
-no No Itinerary Match row. Delete "Call Accountant" in Calendar → Refresh → its row goes, with no keep-or-remove
-question.
-
-**4.4** On the iPhone add "Dentist 15:00" → Refresh; on the iPad, the same sheet → Refresh → exactly one Dentist row.
-Delete it on the iPhone → Refresh both → gone on both. Force-quit and relaunch → the constraints are still there.
-
-**4.5** Set Galavant's calendar access below Full in iOS Settings → the sheet says Full access is unavailable and
-nothing was deleted, and the constraints stay; restore it → they're back. Deselect the calendar → the "Select the one
-shared calendar" prompt, no deletions. An event on another calendar → it doesn't appear.
-
-**4.6** On the 4.3 linked reservation: change its time the same day → the stop's time updates, with no Plan Repair.
-Move it to another trip day → the stop moves on its own, shows as a linked match rather than No Itinerary Match, and
-a Plan Repair at the top of the sheet offers **Mark Repair Resolved**. Tap it → a green Resolved that survives Refresh,
-a relaunch, and the iPad. Move the event past the trip's end → the stop stays put, a Plan Repair says it moved
-outside the trip, and there's no separate "Moved Outside This Trip" section. If it's easy, open the Start Day panel
-→ "Calendar anchors suggest …", and a second reservation implying a different Day 1 → "disagree", listing each; the
-start never moves by itself.
-
-**4.7** An event titled exactly like one stop, whose Maps lookup finds nothing → High-Confidence. A title matching two
-stops → Potential Match until you pick one. **Link** → the stop follows Calendar; **Unlink** → it returns to Anytime
-on the same day, and Refresh doesn't relink; link and unlink once more. **Ignore** an unmatched event → it leaves the
-proposals and itinerary, its Ignored row stays, and there's no "Reading shared calendars…" flash; **Un-ignore** → it
-comes back at once. While one is ignored, revoke access or deselect the calendar → the Ignored row stays; restore,
-then delete that event in Calendar and Refresh → only now may it go.
-
-**4.8** A timed Eastern-time event (a flight, say) → its row shows its own clock, like "6:00P EDT–7:00P EDT". Add
-the note "Bring the signed forms" to an unmatched event → Refresh → tap its row → a sheet with the title, time,
-location and notes. Edit the note, Refresh → updated. A whitespace-only note → no notes control. (Skip Part 3 E: a
-day's time zone moved to Shape Trip.)
-
-**4.9** A real trip whose end date has passed → Reconcile Calendar → a last reconcile, then "Calendar Reconciliation
-Frozen". Edit one of its Calendar events → Refresh → not applied. Its stops weren't marked visited by the freeze, and
-the iPad reads it as frozen too. Then delete the test events and the scratch trip. When 4.1–4.9 pass, ADR-0034 flips
-to accepted.
+**4.6** The options staged in sitting 2 are under Consider on her phone. Then run **iCloud identity readings**; she only
+reads. *(Chat access, one pass; iCloud identity readings)*
