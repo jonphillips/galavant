@@ -17,9 +17,12 @@ final class TripHandoffUITests: GalavantUITestCase {
     let trip = trips.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Scratch trip")).firstMatch
     XCTAssertTrue(trip.waitForExistence(timeout: 10))
     trip.tap()
-    XCTAssertTrue(trips.buttons["Shape Trip"].waitForExistence(timeout: 10))
+    let shapeTrip = trips.buttons["Shape Trip"]
+    XCTAssertTrue(shapeTrip.waitForExistence(timeout: 10))
     let ai = trips.buttons["AI"]
     XCTAssertTrue(ai.exists)
+    XCTAssertEqual(ai.frame.midY, shapeTrip.frame.midY, accuracy: 8)
+    XCTAssertGreaterThan(ai.frame.minX, shapeTrip.frame.maxX)
     ai.tap()
     trips.buttons["Hand off"].tap()
     XCTAssertTrue(trips.buttons["Get Recommendations"].waitForExistence(timeout: 5))
