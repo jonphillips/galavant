@@ -14,7 +14,6 @@ folder listing and `DONE-LOG.md` cover it. A parked brief also gets a candidate 
 
 | Brief | Implements | Status |
 | --- | --- | --- |
-| [shared-package-adoption.md](shared-package-adoption.md) | jon-platform 2026-12-12 convergence audit, candidate 1 | Ready |
 | [verify-in-tiers.md](verify-in-tiers.md) | jon-platform verify-in-tiers D1, D5 | Ready |
 
 **Authoring a brief:** add its entry here in the same change (index at creation), give it a
