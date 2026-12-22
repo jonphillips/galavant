@@ -72,7 +72,7 @@ struct ChatInboxModelTests {
       let second = try #require(await model.open(secondRow))
       #expect(first.sessionID == second.sessionID)
       let candidates = try #require(state.withLock { $0.session }).recommendationCandidates()
-      #expect(Set(candidates.map(\.name)) == ["Museum", "Garden"])
+      #expect(candidates.map { $0.name ?? "" }.sorted() == ["Garden", "Museum"])
       let stops = try await database.read { db in
         try TripIdea.where { $0.tripID.eq(trip.id) }.fetchAll(db)
       }

@@ -264,6 +264,51 @@ struct BookingEditorMappingTests {
     #expect(model.dayTimeZoneOverride(forDay: 2) == TimeZone(identifier: "America/New_York"))
     #expect(model.dayTimeZoneOverride(forDay: 3) == nil)
   }
+
+  @Test
+  @MainActor
+  func addToCalendarDraftsTheOpeningInTheRestaurantZone() async throws {
+    let idea = Idea(id: UUID(), name: "Kikunoi", kind: .food)
+    let tripStart = bookingOpening.addingTimeInterval(30 * 86_400)
+    let (tripID, stopID) = try await database.write { db in
+      let trip = try Trip.create(
+        name: "Kyoto", certainty: .dated(start: tripStart), lengthInDays: 3, in: db)
+      try Idea.insert { Idea.Draft(idea) }.execute(db)
+      try Idea.setBookingWindow(
+        BookingWindow(
+          rule: .daysAhead(30, releaseTime: nil), timeZoneID: bookingTokyo.identifier,
+          sourceURL: "https://example.com/policy", quote: "Reservations open 30 days ahead.",
+          foundAt: bookingOpening),
+        ideaID: idea.id, in: db)
+      let stop = try TripIdea.pull(ideaID: idea.id, into: trip.id, status: .scheduled, in: db)
+      try TripIdea.schedule(.daypart(1, .dinner), stopID: stop.id, in: db)
+      try TripIdea.setBookingStatus(.toBook, stopID: stop.id, in: db)
+      try TripIdea.setBookingDetails(
+        confirmationNumber: nil, bookingURL: "https://example.com/reserve", partySize: nil,
+        stopID: stop.id, in: db)
+      try TripIdea.setBookingOpensAt(bookingOpening, stopID: stop.id, in: db)
+      // The day's own zone differs, so only the restaurant's zone can give Tokyo.
+      try TripDayTimeZone.set("Europe/London", forTrip: trip.id, day: 1, in: db)
+      return (trip.id, stop.id)
+    }
+    let model = TripPlanningModel(tripID: tripID)
+    try await model.$trips.load()
+    try await model.$ideas.load()
+    try await model.$allTripIdeas.load()
+    try await model.$allTripDayTimeZones.load()
+    let rollup = TripBookingRollup(
+      plan: model.plan, currentDay: nil, now: bookingOpening.addingTimeInterval(-3600))
+    let item = try #require(rollup.opensLater.first { $0.row == .stop(stopID) })
+
+    model.addBookingCalendarReminder(for: item)
+
+    let reminder = try #require(model.bookingCalendarReminder)
+    #expect(reminder.title == "Book Kikunoi")
+    #expect(reminder.start == bookingOpening)
+    #expect(reminder.timeZone == bookingTokyo)
+    #expect(reminder.url == URL(string: "https://example.com/reserve"))
+    #expect(reminder.alarmOffsets == [-30 * 60, 0])
+  }
 }
 
 struct BookingFieldsDraftTests {
