@@ -21,4 +21,4 @@ quiet_run="${JON_PLATFORM:-$HOME/code/jon-platform}/scripts/quiet-run"
 "$quiet_run" xcodebuild test -scheme Galavant \
   -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
   -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile \
-  CODE_SIGNING_ALLOWED=NO ${selectors[@]+"${selectors[@]}"}
+  ${selectors[@]+"${selectors[@]}"}
