@@ -3,6 +3,12 @@
 History, newest first. The PR that completes a dispatch adds its entry naming its branch
 (jon-platform ADR-0005 D5). No dispatch reads this file.
 
+## 2026-12-22 — Device passes marked, and one overlap folded (plan PR `plan/gates-to-tests`)
+
+- **Result:** Every owed gate now carries `(risk)` or `(feel)`. `sync-check-says-why` is folded into **Sync failure
+  status and retry**: its Couldn't-check step became that line's first check, whose "Settings → Sync on your iPhone"
+  it repeated. No step was dropped. `gates-to-tests` is queued to move the rest of the testable steps into tests.
+
 ## 2026-12-21 — Verify in tiers: scripts/verify runs what the slice touched (`effort/verify-in-tiers`)
 
 - **Result:** Adds scripts/verify and scripts/app-tests for slice and full verification, and gives each simulator UI test its own temporary store and defaults suite, kept off the chat folder.
