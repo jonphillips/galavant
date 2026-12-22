@@ -121,6 +121,7 @@ let package = Package(
         "GalavantPlaces",
         "GalavantSchema",
         "GalavantCapture",
+        .product(name: "ImagingKit", package: "ImagingKit"),
         .product(name: "PageImagesKit", package: "PageImagesKit"),
         .product(name: "LLMClientKit", package: "LLMClientKit"),
         .product(name: "CustomDump", package: "swift-custom-dump"),
