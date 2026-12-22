@@ -1,3 +1,4 @@
+import MapPlacesKit
 import GalavantPlaces
 import MapKit
 import SwiftUI
@@ -99,7 +100,7 @@ struct PlaceSelectionMap<Content: MapContent>: View {
     guard let feature = mapSelection.feature, feature.kind == .pointOfInterest else { return }
     switch presentationPolicy {
     case .immediate:
-      let place = await MapPlaceResolver.place(for: feature)
+      let place = Place(await MapPlaceResolver.place(for: feature))
       guard !Task.isCancelled else { return }
       await onSelectPlace(place)
     case .exploreFirst:

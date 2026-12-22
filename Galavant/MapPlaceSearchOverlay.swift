@@ -1,10 +1,11 @@
+import MapPlacesKit
 import GalavantPlaces
 import GalavantSchema
 import MapKit
 import SwiftUI
 
 struct MapPlaceSearchOverlay: View {
-  let viewport: PlaceSearchViewport?
+  let viewport: MapPlaceViewport?
   /// When non-empty, the search is scoped to these regions rather than the camera
   /// viewport.
   let searchRegions: [MapRegion]
@@ -12,7 +13,7 @@ struct MapPlaceSearchOverlay: View {
   let seedQuery: String?
   let onSelect: (Place) async -> Void
 
-  @State private var search: PlaceSearchModel
+  @State private var search: MapPlaceSearchModel
   @FocusState private var searchFieldFocused: Bool
 
   init(
@@ -22,7 +23,7 @@ struct MapPlaceSearchOverlay: View {
     seedQuery: String? = nil,
     onSelect: @escaping (Place) async -> Void
   ) {
-    let viewport = visibleRegion.map(PlaceSearchViewport.init(region:))
+    let viewport = visibleRegion.map(MapPlaceViewport.init(region:))
     self.viewport = viewport
     self.searchRegions = searchRegions
     self.biased = biased
@@ -30,8 +31,8 @@ struct MapPlaceSearchOverlay: View {
     self.onSelect = onSelect
     _search = State(
       initialValue: searchRegions.isEmpty
-        ? PlaceSearchModel(viewport: viewport)
-        : PlaceSearchModel(regions: searchRegions, biased: biased)
+        ? MapPlaceSearchModel(viewport: viewport)
+        : MapPlaceSearchModel(regions: searchRegions.map(MapPlaceRegion.init), biased: biased)
     )
   }
 
@@ -78,8 +79,8 @@ struct MapPlaceSearchOverlay: View {
                   // "Lautersee") would render identically. Fall back to the kind
                   // label so the icon isn't the only thing telling them apart.
                   name: result.title,
-                  subtitle: result.subtitle.isEmpty ? (result.kind?.label ?? "") : result.subtitle,
-                  systemImage: result.kind?.systemImage ?? "mappin"
+                  subtitle: result.subtitle.isEmpty ? (result.pointOfInterestCategory.flatMap { IdeaKind(pointOfInterestCategoryRawValue: $0) }?.label ?? "") : result.subtitle,
+                  systemImage: result.pointOfInterestCategory.flatMap { IdeaKind(pointOfInterestCategoryRawValue: $0) }?.systemImage ?? "mappin"
                 )
               }
               .buttonStyle(.plain)
@@ -103,7 +104,7 @@ struct MapPlaceSearchOverlay: View {
     // Re-scope when the caller's region bias changes. The model preserves whether this
     // scope is biased.
     .onChange(of: searchRegions, initial: true) { _, regions in
-      search.regionsChanged(regions)
+      search.regionsChanged(regions.map(MapPlaceRegion.init))
     }
     // Prefill the field with the caller's current subject (e.g. the focused
     // candidate's name) so finding it on the map is one tap, not re-typing — the
@@ -115,10 +116,10 @@ struct MapPlaceSearchOverlay: View {
     }
   }
 
-  private func resultTapped(_ result: PlaceSearchResult) async {
+  private func resultTapped(_ result: MapPlaceSearchResult) async {
     // A type-ahead suggestion is resolved to its full Maps record only now, on tap.
     guard let place = await search.resolve(result), !Task.isCancelled else { return }
-    await onSelect(place)
+    await onSelect(Place(place))
     guard !Task.isCancelled else { return }
     search.resultTapped()
     searchFieldFocused = false

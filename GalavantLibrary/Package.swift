@@ -21,6 +21,7 @@ let package = Package(
     // package (jon-platform ADR-0002); consumed by local path.
     .package(path: "../../jon-platform/packages/WebExtractorKit"),
     .package(path: "../../jon-platform/packages/ImagingKit"),
+    .package(path: "../../jon-platform/packages/MapPlacesKit"),
     .package(path: "../../jon-platform/packages/PageImagesKit"),
     // The app-agnostic model-access boundary, lifted out to jon-platform as a
     // shared package; consumed by local path.
@@ -103,6 +104,7 @@ let package = Package(
     .target(
       name: "GalavantPlaces",
       dependencies: [
+        .product(name: "MapPlacesKit", package: "MapPlacesKit"),
         "GalavantSchema",
         "GalavantCapture",
         .product(name: "ImagingKit", package: "ImagingKit"),
@@ -118,6 +120,7 @@ let package = Package(
     .testTarget(
       name: "GalavantPlacesTests",
       dependencies: [
+        .product(name: "MapPlacesKit", package: "MapPlacesKit"),
         "GalavantPlaces",
         "GalavantSchema",
         "GalavantCapture",
@@ -179,7 +182,7 @@ let package = Package(
     // UI (CaptureModel/Idea), so it's the app's, not a cross-app lift.
     .target(
       name: "GalavantCaptureUI",
-      dependencies: ["GalavantPlaces", "GalavantSchema"]
+      dependencies: ["GalavantPlaces", "GalavantSchema", .product(name: "MapPlacesKit", package: "MapPlacesKit")]
     ),
   ]
 )

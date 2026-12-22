@@ -17,6 +17,8 @@ settings:
 packages:
   GalavantLibrary:
     path: GalavantLibrary
+  MapPlacesKit:
+    path: ../jon-platform/packages/MapPlacesKit
   ImagingKit:
     path: ../jon-platform/packages/ImagingKit
   WebExtractorKit:
@@ -119,6 +121,8 @@ targets:
         product: GalavantSchema
       - package: GalavantLibrary
         product: GalavantPlaces
+      - package: MapPlacesKit
+        product: MapPlacesKit
       - package: ImagingKit
         product: ImagingKit
       - package: GalavantLibrary
