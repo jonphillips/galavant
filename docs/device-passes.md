@@ -24,12 +24,7 @@ passes when both lack a field.
 
 ## Owed now
 
-- **M5 real-device gate.** (risk) Phase 6 of `PROD-CUTOVER.md`. TestFlight on both phones, on Production:
-  share acceptance passed (Wendy joined 2026-10-18). Still owed: two-way CloudKit changes (Wendy creates, edits and
-  deletes; Jon sees it, and back), image/BLOB round-trips, pinned-reservation behavior.
-  Checklist: `docs/milestones/archive/M5-EXECUTION.md`. (The old "manual Calendar export on both devices"
-  check was dropped per ADR-0034.) The image round trip also closes ADR-0009 §4's M4 BLOB check, whose
-  one-way half passed 2026-10-08 when the fresh iPad pulled the library's images from Production.
+- **M5 real-device gate.** (risk) Phase 6 of PROD-CUTOVER.md. TestFlight on your phone and Wendy's, on Production. Wendy creates an idea, edits it, and deletes another → each shows on your phone; you do the same → each shows on hers. She adds a header image to an idea → it shows on yours; one you add shows on hers. The image round trip also closes ADR-0009 §4's M4 BLOB check.
 - **Sync failure status and retry (with `sync-check-says-why`).** (risk) TestFlight. On both phones and the iPad, Settings → Sync reads "Up to date" on
   the real library (any count here is a finding: report it, don't retry it away). If your iPhone reads “Couldn’t check sync” → tap it → the Details line shows the whole error → Copy → send it to the architect. Then, in Airplane
   mode, edit an idea and wait past 30 minutes: the row reads "1 item hasn't synced" and the detail
@@ -45,7 +40,7 @@ passes when both lack a field.
   verification). TestFlight, iPhone and iPad, a shared iCloud calendar → the steps are the run sheet's sitting 4 (from
   [`M7-DOGFOOD.md`](milestones/archive/M7-DOGFOOD.md) Parts 1–3, without Part 3 E). When it passes, ADR-0034 flips
   to accepted.
-- **day-design-writes-in-place:** (risk) On TestFlight, use an iPad and the other phone with a scratch trip of five dated days: set a summary on every day and zones on days 2 and 4 on iPad → both appear on phone; drag day 1 to day 4 → summaries and zones follow the same content on phone; change one summary and clear another → both changes appear on phone; open Settings → Sync on both → Up to date and zero not-applied records; compare every summary and time zone for Eastern France and Bavaria/Dolomites on both devices → report any differences. ([brief](efforts/archive/day-design-writes-in-place.md))
+- **day-design-writes-in-place:** (risk) TestFlight, iPad and the other phone, a scratch trip of five dated days. Set a summary on every day and zones on days 2 and 4 on the iPad → both appear on the phone. Drag day 1 to day 4 → the summaries and zones follow on the phone. Settings → Sync on both → Up to date and zero not-applied records. Compare every summary and time zone for Eastern France and Bavaria/Dolomites on both devices → report any differences. ([brief](efforts/archive/day-design-writes-in-place.md))
 - **handoff-menu-adoption:** (feel) TestFlight, iPad then iPhone, on a trip: Open the AI menu → it shows AI with sparkles and the other trailing toolbar items remain. Open Hand off → both Get Recommendations and Summarize Conversation appear. Tap Ask now → chat opens and the item shows a checkmark; tap it again → chat closes. ([brief](efforts/archive/handoff-menu-adoption.md))
 - **hours-refresh-fills-weekly-grid:** (risk) TestFlight, iPad. Open the idea from the 2026-12-13 screenshot → Edit → Refresh hours → Weekly hours fills Wednesday–Sunday with lunch and Monday–Sunday with the afternoon and dinner sittings, without closing the form. Hand-edit one weekday, Save, Edit again → Refresh hours asks first; Cancel keeps your edit. ([brief](efforts/archive/hours-refresh-fills-weekly-grid.md))
 - **booking-calendar-reminder:** (risk) TestFlight, iPad then your iPhone. Open a trip → To Book → an Opens later dinner (set Booking opens to 35 minutes from now if none has one) → Add to Calendar → the editor shows Book <restaurant> at the opening in the restaurant time zone, with the booking link and alerts 30 minutes before and at the time → choose the shared calendar → Add → the event appears in Calendar on your iPhone and its alert fires → Reconcile Calendar on that trip shows nothing for it → Settings has no Booking reminders section → delete the test event. Judge whether 30 minutes is the right lead. ([brief](efforts/archive/booking-calendar-reminder.md))

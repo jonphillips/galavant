@@ -907,7 +907,8 @@ struct TripTests {
   // day-relative stop (no pin) never moves.
   @Test func updateSlidingStartDateRederivesPinnedStopsOnly() async throws {
     let originalStart = Date(timeIntervalSince1970: 1_700_000_000)
-    let (pinnedDay, unpinnedDay) = try await database.write { db -> (Int?, Int?) in
+    let (pinnedDay, savedDate, expectedDate, unpinnedDay) = try await database.write {
+      db -> (Int?, Date?, Date, Int?) in
       let trip = try Trip.create(
         name: "Copenhagen", certainty: .dated(start: originalStart), lengthInDays: 14, in: db)
       let pinnedIdea = try seedIdea(name: "Noma", in: db)
@@ -926,10 +927,11 @@ struct TripTests {
 
       let pinned = try TripIdea.find(pinnedStop.id).fetchOne(db)!
       let unpinned = try TripIdea.find(unpinnedStop.id).fetchOne(db)!
-      return (pinned.dayNumber, unpinned.dayNumber)
+      return (pinned.dayNumber, pinned.pinnedDate, pinnedDate, unpinned.dayNumber)
     }
     // The pin's real date is now 2 days closer to the new start → day 4.
     #expect(pinnedDay == 4)
+    #expect(savedDate == expectedDate)
     // The unpinned stop's day-relative placement never moves.
     #expect(unpinnedDay == 6)
   }

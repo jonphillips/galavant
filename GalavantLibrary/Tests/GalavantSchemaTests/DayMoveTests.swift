@@ -284,6 +284,41 @@ struct TripDayDesignWriteInPlaceTests {
     #expect(remaining.0.map(\.note) == ["Other note"])
     #expect(remaining.1.map(\.timeZoneIdentifier) == ["Europe/Rome"])
   }
+
+  @Test("Five dated days retain their design through a move and edits")
+  func datedDayDesignPersistsThroughMoveAndEdits() async throws {
+    let tripID = try await database.write { db in
+      let trip = try Trip.create(
+        name: "Scratch", certainty: .dated(start: date(2028, 1, 1)), lengthInDays: 5, in: db)
+      for day in 1...5 {
+        try TripDayNote.set("Summary \(day)", forTrip: trip.id, day: day, in: db)
+      }
+      try TripDayTimeZone.set("Europe/Paris", forTrip: trip.id, day: 2, in: db)
+      try TripDayTimeZone.set("Europe/Rome", forTrip: trip.id, day: 4, in: db)
+      try Trip.moveDay(DayMove(from: 1, to: 4), tripID: trip.id, now: date(2027, 1, 1), in: db)
+      return trip.id
+    }
+    let moved = try await database.read { db in
+      (try TripDayNote.where { $0.tripID.eq(tripID) }.fetchAll(db),
+       try TripDayTimeZone.where { $0.tripID.eq(tripID) }.fetchAll(db))
+    }
+    #expect(Dictionary(uniqueKeysWithValues: moved.0.map { ($0.dayNumber, $0.note) }) == [
+      1: "Summary 2", 2: "Summary 3", 3: "Summary 4", 4: "Summary 1", 5: "Summary 5"
+    ])
+    #expect(Dictionary(uniqueKeysWithValues: moved.1.map { ($0.dayNumber, $0.timeZoneIdentifier!) }) == [
+      1: "Europe/Paris", 3: "Europe/Rome"
+    ])
+    try await database.write { db in
+      try TripDayNote.set("Changed", forTrip: tripID, day: 1, in: db)
+      try TripDayNote.set("", forTrip: tripID, day: 2, in: db)
+    }
+    let edited = try await database.read { db in
+      try TripDayNote.where { $0.tripID.eq(tripID) }.fetchAll(db)
+    }
+    #expect(Dictionary(uniqueKeysWithValues: edited.map { ($0.dayNumber, $0.note) }) == [
+      1: "Changed", 3: "Summary 4", 4: "Summary 1", 5: "Summary 5"
+    ])
+  }
 }
 
 private func stop(
