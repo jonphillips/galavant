@@ -295,4 +295,94 @@ struct CalendarReconciliationAccessTests {
       #expect(deleted.candidates.isEmpty && deleted.candidateForLink == nil)
     }
   }
+
+  @Test(.dependencies {
+    $0.date = .constant(Date(timeIntervalSince1970: 1_700_000_000))
+    $0.uuid = .incrementing
+  })
+  @MainActor
+  func linkedReservationMovesAndRepairResolutionPersists() async throws {
+    let start = Date(timeIntervalSince1970: 1_850_000_000)
+    let (trip, idea, stop) = try await database.write { db in
+      let trip = try Trip.create(name: "Rome", certainty: .dated(start: start), lengthInDays: 4, in: db)
+      let idea = Idea(id: UUID(), name: "Dinner reservation")
+      try Idea.insert { Idea.Draft(idea) }.execute(db)
+      let stop = try TripIdea.pull(ideaID: idea.id, into: trip.id, status: .scheduled, in: db)
+      try TripIdea.schedule(.day(2), stopID: stop.id, in: db)
+      return (trip, idea, stop)
+    }
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+    let day1 = CalendarCivilDate(start, calendar: calendar)
+    let day2 = try #require(day1.adding(days: 1))
+    let day3 = try #require(day1.adding(days: 2))
+    let outside = try #require(day1.adding(days: 10))
+    func temporal(_ day: CalendarCivilDate, hour: Int) -> CalendarEventTime {
+      .floating(start: CalendarCivilDateTime(date: day, hour: hour, minute: 0)!,
+        end: CalendarCivilDateTime(date: day, hour: hour + 1, minute: 0)!)
+    }
+    let original = CalendarObservedEvent(
+      id: "dinner", eventIdentifier: "dinner", externalIdentifier: "dinner-server", title: idea.name,
+      temporal: temporal(day2, hour: 10), calendarTitle: "Shared")
+    let control = Mutex((event: original, outside: false, history: CalendarReconciliationLocalState()))
+    try await withDependencies {
+      $0.placeMatcher = PlaceMatcher(geocode: { _ in nil }, search: { _ in [] })
+      $0.calendarSelectionStore = CalendarSelectionStore(calendarID: { "shared" }, setCalendarID: { _ in })
+      $0.calendarReconciliationHistoryStore = CalendarReconciliationHistoryStore(
+        state: { _ in control.withLock { $0.history } },
+        setState: { _, state in control.withLock { $0.history = state } })
+      $0.calendarIngestionClient = CalendarIngestionClient(
+        requestFullAccess: { true }, hasFullAccess: { true },
+        calendars: { [CalendarSource(id: "shared", title: "Shared")] },
+        events: { _, _ in control.withLock { $0.outside ? [] : [$0.event] } },
+        event: { _ in control.withLock { $0.event } },
+        eventsWithExternalIdentifier: { _ in control.withLock { [$0.event] } },
+        hasCalendarItemsWithExternalIdentifier: { _ in true })
+    } operation: {
+      @MainActor func refresh() async throws -> CalendarReconciliationModel {
+        let entries = try await database.read { db in try TripIdea.where { $0.tripID.eq(trip.id) }.fetchAll(db) }
+        let plan = TripPlan(entries: entries, ideasByID: [idea.id: idea], lengthInDays: 4)
+        let model = CalendarReconciliationModel()
+        await model.refresh(trip: trip, plan: plan)
+        #expect(model.state == .loaded)
+        return model
+      }
+      _ = try await refresh()
+      control.withLock { $0.event.temporal = temporal(day2, hour: 13) }
+      _ = try await refresh()
+      let sameDay = try await database.read { db in
+        (try TripIdea.find(stop.id).fetchOne(db),
+         try CalendarPlanRepair.where { $0.tripID.eq(trip.id) }.fetchAll(db))
+      }
+      #expect(sameDay.0?.schedule == .timed(2, start: "13:00", end: "14:00"))
+      #expect(sameDay.1.isEmpty)
+      control.withLock { $0.event.temporal = temporal(day3, hour: 9) }
+      let movedModel = try await refresh()
+      guard case .automatic(_, basis: .linkedEvent) = try #require(movedModel.candidates.first?.result) else {
+        Issue.record("Expected the moved reservation to remain linked")
+        return
+      }
+      let moved = try await database.read { db in
+        (try TripIdea.find(stop.id).fetchOne(db),
+         try CalendarPlanRepair.where { $0.tripID.eq(trip.id) }.fetchAll(db))
+      }
+      #expect(moved.0?.dayNumber == 3)
+      let repair = try #require(moved.1.first { $0.kind == .movedDay })
+      movedModel.resolvePlanRepair(repair)
+      _ = try await refresh()
+      let resolution = try await database.read { db in
+        try CalendarPlanRepairResolution.find(repair.id).fetchOne(db)
+      }
+      #expect(repair.resolved(by: resolution).isResolved)
+      control.withLock { $0.event.temporal = temporal(outside, hour: 9); $0.outside = true }
+      _ = try await refresh()
+      let final = try await database.read { db in
+        (try TripIdea.find(stop.id).fetchOne(db), try Trip.find(trip.id).fetchOne(db),
+         try CalendarPlanRepair.where { $0.tripID.eq(trip.id) }.fetchAll(db))
+      }
+      #expect(final.0?.dayNumber == 3)
+      #expect(final.1?.startDate == trip.startDate)
+      #expect(final.2.contains { $0.kind == .movedOutsideTrip })
+    }
+  }
 }
