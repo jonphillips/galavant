@@ -1,6 +1,7 @@
 import Dependencies
 import DependenciesTestSupport
 import Foundation
+import GalavantPlaces
 import GalavantSchema
 import SQLiteData
 import Synchronization
@@ -73,6 +74,61 @@ struct CalendarReconciliationAccessTests {
       let restored = TripPlan(entries: [], ideasByID: [:], lengthInDays: 3, calendarConstraints: saved)
       #expect(restored.itineraryItems(forDay: 1, travelTimes: [:], effectiveModes: [:])
         .contains(.calendarConstraint(constraint)))
+    }
+  }
+
+  @Test(.dependencies {
+    $0.date = .constant(Date(timeIntervalSince1970: 1_800_000_000))
+    $0.uuid = .incrementing
+  })
+  @MainActor
+  func pastTripReconcilesOnceThenFreezesWithoutVisitingStops() async throws {
+    let start = Date(timeIntervalSince1970: 1_700_000_000)
+    let (trip, stop) = try await database.write { db in
+      let trip = try Trip.create(name: "Rome", certainty: .dated(start: start), lengthInDays: 2, in: db)
+      let stop = TripIdea.freeform(id: UUID(), tripID: trip.id, title: "Train")
+      try TripIdea.insert { TripIdea.Draft(stop) }.execute(db)
+      return (trip, stop)
+    }
+    let day = try #require(CalendarCivilDate(year: 2023, month: 11, day: 15))
+    let eventStart = try #require(CalendarCivilDateTime(date: day, hour: 15, minute: 0))
+    let eventEnd = try #require(CalendarCivilDateTime(date: day, hour: 16, minute: 0))
+    let original = CalendarObservedEvent(
+      id: "dentist", eventIdentifier: "dentist", externalIdentifier: "dentist-server",
+      title: "Dentist 15:00", temporal: .floating(start: eventStart, end: eventEnd),
+      calendarTitle: "Shared")
+    let control = Mutex((event: original, reads: 0))
+    try await withDependencies {
+      $0.placeMatcher = PlaceMatcher(geocode: { _ in nil }, search: { _ in [] })
+      $0.calendarSelectionStore = CalendarSelectionStore(calendarID: { "shared" }, setCalendarID: { _ in })
+      $0.calendarIngestionClient = CalendarIngestionClient(
+        requestFullAccess: { true }, hasFullAccess: { true },
+        calendars: { [CalendarSource(id: "shared", title: "Shared")] },
+        events: { _, _ in control.withLock { $0.reads += 1; return [$0.event] } },
+        event: { _ in nil }, eventsWithExternalIdentifier: { _ in [] },
+        hasCalendarItemsWithExternalIdentifier: { _ in false })
+    } operation: {
+      let plan = TripPlan(entries: [stop], ideasByID: [:], lengthInDays: 2)
+      let first = CalendarReconciliationModel()
+      await first.refresh(trip: trip, plan: plan)
+      #expect(first.state == .loaded)
+      let before = try await database.read { db in
+        (try #require(try Trip.find(trip.id).fetchOne(db)),
+         try CalendarTripConstraint.where { $0.tripID.eq(trip.id) }.fetchAll(db))
+      }
+      #expect(before.0.calendarReconciliationFrozenAt != nil)
+      #expect(before.1.map(\.title) == ["Dentist 15:00"])
+      control.withLock { $0.event.title = "Changed after freeze" }
+      let fresh = CalendarReconciliationModel()
+      await fresh.refresh(trip: before.0, plan: plan)
+      #expect(fresh.state == .frozen)
+      #expect(control.withLock { $0.reads } == 1)
+      let after = try await database.read { db in
+        (try CalendarTripConstraint.where { $0.tripID.eq(trip.id) }.fetchAll(db),
+         try TripIdea.find(stop.id).fetchOne(db))
+      }
+      #expect(after.0 == before.1)
+      #expect(after.1?.status == .scheduled)
     }
   }
 }
