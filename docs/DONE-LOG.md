@@ -6,6 +6,7 @@ History, newest first. The PR that completes a dispatch adds its entry naming it
 ## 2026-12-22 — Device-pass checks covered by tests (`effort/gates-to-tests`)
 
 - **M5 real-device gate:** the pinned reservation retains its date as its trip day changes, in `TripTests.updateSlidingStartDateRederivesPinnedStopsOnly`.
+- **booking-calendar-reminder:** `BookingCalendarReminderTests.reminderUsesOpeningAndAddsMarkerAfterBookingContext`, `CalendarReconciliationTests.markedBookingReminderInTripWindowProducesNoCandidateOrLink`, and `SettingsUITests.testSettingsHasNoBookingRemindersSection` cover the draft, reconciliation exclusion, and Settings section.
 - **day-design-writes-in-place:** in-place writes are covered by `DayMoveTests.settersPreserveExistingRows`; the five-day move, edits and persisted values by `DayMoveTests.datedDayDesignPersistsThroughMoveAndEdits`.
 
 ## 2026-12-22 — Device passes marked, and one overlap folded (plan PR `plan/gates-to-tests`)

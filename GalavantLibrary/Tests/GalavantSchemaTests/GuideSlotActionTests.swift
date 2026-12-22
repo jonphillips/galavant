@@ -8,6 +8,39 @@ import Testing
 struct GuideSlotActionTests {
   @Dependency(\.defaultDatabase) var database
 
+  @Test func twoGuideRestaurantsShareLunchWithoutChangingTheRoute() async throws {
+    let (tripID, ideas, firstStopID) = try await database.write { db -> (Trip.ID, [Idea], TripIdea.ID) in
+      let trip = try Trip.create(name: "Bavaria", lengthInDays: 2, in: db)
+      let ideas = [
+        Idea(id: UUID(), name: "Museum", latitude: 48, longitude: 11),
+        Idea(id: UUID(), name: "First lunch", latitude: 48.1, longitude: 11.1),
+        Idea(id: UUID(), name: "Second lunch", latitude: 48.2, longitude: 11.2),
+      ]
+      try Idea.insert { ideas.map(Idea.Draft.init) }.execute(db)
+      let museum = try TripIdea.pull(ideaID: ideas[0].id, into: trip.id, status: .scheduled, in: db)
+      try TripIdea.schedule(.day(1), stopID: museum.id, in: db)
+      try GuideSlotAction.schedule(day: 1, .lunch).apply(ideaID: ideas[1].id, tripID: trip.id, in: db)
+      let first = try #require(try TripIdea.where { $0.ideaID.eq(ideas[1].id) }.fetchOne(db))
+      return (trip.id, ideas, first.id)
+    }
+    func plan() async throws -> TripPlan {
+      let entries = try await database.read { db in
+        try TripIdea.where { $0.tripID.eq(tripID) }.fetchAll(db)
+      }
+      return TripPlan(entries: entries, ideasByID: Dictionary(uniqueKeysWithValues: ideas.map { ($0.id, $0) }),
+        lengthInDays: 2)
+    }
+    let before = try await plan()
+    #expect(before.itinerary[0].stops.contains { $0.id == firstStopID })
+    try await database.write { db in
+      try GuideSlotAction.addOption(to: firstStopID).apply(ideaID: ideas[2].id, tripID: tripID, in: db)
+    }
+    let after = try await plan()
+    #expect(after.alternatives(forStop: firstStopID)?.members.count == 2)
+    #expect(after.itinerary[0].stops.map(\.id) == before.itinerary[0].stops.map(\.id))
+    #expect(after.allLegs == before.allLegs)
+  }
+
   @Test func schedulePromotesExistingAndDeclinedIdeasIntoMealSlots() async throws {
     let (tripID, consideringID, declinedID) = try await database.write { db -> (Trip.ID, Idea.ID, Idea.ID) in
       let trip = try Trip.create(name: "Bavaria", in: db)
