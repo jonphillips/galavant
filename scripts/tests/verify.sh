@@ -43,6 +43,9 @@ echo helper > GalavantUITests/GalavantUITestCase.swift
 expected=$'scripts/check-drift.sh\nscripts/app-tests --all'
 check --list
 rm GalavantUITests/GalavantUITestCase.swift
+echo helper > GalavantUITests/Helpers.swift
+check --list
+rm GalavantUITests/Helpers.swift
 echo project > project.yml
 expected=$'scripts/check-drift.sh\nscripts/app-tests --all'
 check --list

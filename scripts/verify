@@ -21,7 +21,9 @@ else
   untracked="$(git -c core.quotepath=false ls-files --others --exclude-standard)"
   changed="$(printf '%s\n%s\n' "$tracked" "$untracked" | LC_ALL=C sort -u)"
   if printf '%s\n' "$changed" | grep -Eq '^(Galavant/|GalavantShare/|GalavantTests/|GalavantUITests/|GalavantLibrary/Sources/|project\.yml$)'; then
-    if printf '%s\n' "$changed" | grep -Eq '^project\.yml$|^GalavantUITests/GalavantUITestCase\.swift$'; then
+    # Only *Tests.swift files name a class to select; any other UI-test source is shared, so run them all.
+    if printf '%s\n' "$changed" | grep -qx 'project\.yml' ||
+      printf '%s\n' "$changed" | grep '^GalavantUITests/.*\.swift$' | grep -qv 'Tests\.swift$'; then
       commands+=("scripts/app-tests --all")
     else
       classes="$(while IFS= read -r path; do
