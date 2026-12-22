@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+fixture="$(mktemp -d)"
+trap 'rm -rf "$fixture"' EXIT
+cd "$fixture"
+git init -q
+git config user.name Fixture
+git config user.email fixture@example.com
+mkdir -p scripts Galavant GalavantMCP GalavantLibrary/Sources GalavantUITests
+cp "$root/scripts/verify" "$root/scripts/app-tests" scripts/
+echo base > base
+git add .
+git commit -qm base
+git update-ref refs/remotes/origin/main HEAD
+check() {
+  actual="$(scripts/verify "$@")"
+  if [[ "$actual" != "$expected" ]]; then
+    printf 'expected:\n%s\nactual:\n%s\n' "$expected" "$actual" >&2
+    exit 1
+  fi
+}
+expected='scripts/check-drift.sh'
+echo docs > notes.md
+check --list
+echo mcp > GalavantMCP/file.swift
+check --list
+echo app > Galavant/App.swift
+expected=$'scripts/check-drift.sh\nscripts/app-tests'
+check --list
+rm Galavant/App.swift
+echo library > GalavantLibrary/Sources/file.swift
+check --list
+rm GalavantLibrary/Sources/file.swift
+echo test > GalavantUITests/PoolMapUITests.swift
+git add GalavantUITests/PoolMapUITests.swift
+echo test > GalavantUITests/ShareSeedTests.swift
+expected=$'scripts/check-drift.sh\nscripts/app-tests PoolMapUITests ShareSeedTests'
+check --list
+echo project > project.yml
+expected=$'scripts/check-drift.sh\nscripts/app-tests --all'
+check --list
+check --full --list
+rm project.yml
+git reset -q
+rm GalavantUITests/PoolMapUITests.swift GalavantUITests/ShareSeedTests.swift
+expected='scripts/check-drift.sh'
+check --list
+expected=$'scripts/check-drift.sh\nscripts/app-tests --all'
+check --full --list
+mkdir bin
+cat > bin/xcodebuild <<'STUB'
+#!/usr/bin/env bash
+touch xcodebuild-started
+STUB
+chmod +x bin/xcodebuild
+export PATH="$fixture/bin:$PATH"
+if scripts/app-tests NoSuchTests > error.log 2>&1; then
+  echo 'app-tests accepted an unknown class' >&2; exit 1
+fi
+grep -q NoSuchTests error.log
+[[ ! -e xcodebuild-started ]]
+echo app > Galavant/App.swift
+git add Galavant/App.swift
+git commit -qm app
+git mv Galavant/App.swift App.swift
+expected=$'scripts/check-drift.sh\nscripts/app-tests'
+check --list HEAD
+git reset -q --hard HEAD
+rm -f App.swift
+echo test > GalavantUITests/PoolMapUITests.swift
+git add GalavantUITests/PoolMapUITests.swift
+git commit -qm ui
+git rm -q GalavantUITests/PoolMapUITests.swift
+check --list HEAD
+echo 'verify fixtures passed'

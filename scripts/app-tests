@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+selectors=(-only-testing:GalavantTests)
+if [[ "${1:-}" == --all && "$#" == 1 ]]; then
+  selectors=()
+else
+  for class in "$@"; do
+    if [[ ! "$class" =~ ^[A-Za-z_][A-Za-z0-9_]*$ || ! -f "GalavantUITests/$class.swift" ]]; then
+      echo "app-tests: unknown UI-test class: $class" >&2
+      exit 1
+    fi
+    selectors+=("-only-testing:GalavantUITests/$class")
+  done
+fi
+if [[ -z "${DEVELOPER_DIR:-}" && -d /Applications/Xcode-beta.app/Contents/Developer ]]; then
+  export DEVELOPER_DIR=/Applications/Xcode-beta.app/Contents/Developer
+fi
+xcodegen generate --quiet
+quiet_run="${JON_PLATFORM:-$HOME/code/jon-platform}/scripts/quiet-run"
+"$quiet_run" xcodebuild test -scheme Galavant \
+  -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
+  -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile \
+  CODE_SIGNING_ALLOWED=NO ${selectors[@]+"${selectors[@]}"}
