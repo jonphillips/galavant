@@ -189,4 +189,95 @@ struct CalendarReconciliationAccessTests {
       #expect(finalRows == firstRows)
     }
   }
+
+  @Test(.dependencies {
+    $0.date = .constant(Date(timeIntervalSince1970: 1_700_000_000))
+    $0.uuid = .incrementing
+  })
+  @MainActor
+  func unmatchedEventFollowsItsEditsAndTripBoundary() async throws {
+    let start = Date(timeIntervalSince1970: 1_850_000_000)
+    let trip = try await database.write { db in
+      try Trip.create(name: "Rome", certainty: .dated(start: start), lengthInDays: 4, in: db)
+    }
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+    let day1 = CalendarCivilDate(start, calendar: calendar)
+    let day2 = try #require(day1.adding(days: 1))
+    let day3 = try #require(day1.adding(days: 2))
+    let outside = try #require(day1.adding(days: 10))
+    func temporal(_ day: CalendarCivilDate, hour: Int) -> CalendarEventTime {
+      .floating(start: CalendarCivilDateTime(date: day, hour: hour, minute: 0)!,
+        end: CalendarCivilDateTime(date: day, hour: hour + 1, minute: 0)!)
+    }
+    let original = CalendarObservedEvent(
+      id: "tax", eventIdentifier: "tax", externalIdentifier: "tax-server", title: "Call Tax Advisor",
+      temporal: temporal(day2, hour: 10), calendarTitle: "Shared")
+    let control = Mutex((event: original, outside: false, history: CalendarReconciliationLocalState()))
+    try await withDependencies {
+      $0.placeMatcher = PlaceMatcher(geocode: { _ in nil }, search: { _ in [] })
+      $0.calendarSelectionStore = CalendarSelectionStore(calendarID: { "shared" }, setCalendarID: { _ in })
+      $0.calendarReconciliationHistoryStore = CalendarReconciliationHistoryStore(
+        state: { _ in control.withLock { $0.history } },
+        setState: { _, state in control.withLock { $0.history = state } })
+      $0.calendarIngestionClient = CalendarIngestionClient(
+        requestFullAccess: { true }, hasFullAccess: { true },
+        calendars: { [CalendarSource(id: "shared", title: "Shared")] },
+        events: { _, _ in control.withLock { $0.outside ? [] : [$0.event] } },
+        event: { _ in control.withLock { $0.event } },
+        eventsWithExternalIdentifier: { _ in control.withLock { [$0.event] } },
+        hasCalendarItemsWithExternalIdentifier: { _ in true })
+    } operation: {
+      @MainActor func refresh() async throws -> (CalendarReconciliationModel, [CalendarTripConstraint]) {
+        let prior = try await database.read { db in
+          try CalendarTripConstraint.where { $0.tripID.eq(trip.id) }.fetchAll(db)
+        }
+        let plan = TripPlan(entries: [], ideasByID: [:], lengthInDays: 4, calendarConstraints: prior)
+        let model = CalendarReconciliationModel()
+        await model.refresh(trip: trip, plan: plan)
+        #expect(model.state == .loaded)
+        let rows = try await database.read { db in
+          try CalendarTripConstraint.where { $0.tripID.eq(trip.id) }.fetchAll(db)
+        }
+        return (model, rows)
+      }
+      let (first, initial) = try await refresh()
+      #expect(first.candidates.first?.result == .unmatched)
+      let row = try #require(initial.first)
+      #expect(initial.count == 1)
+      #expect(row.dayNumber == 2 && row.startTime == "10:00")
+      let plan = TripPlan(entries: [], ideasByID: [:], lengthInDays: 4, calendarConstraints: initial)
+      #expect(plan.itinerary[1].stops.isEmpty)
+      #expect(plan.scheduledStopCoordinates.isEmpty)
+      #expect(try await database.read { db in try Idea.all.fetchCount(db) } == 0)
+      #expect(plan.itineraryItems(forDay: 2, travelTimes: [:], effectiveModes: [:])
+        .contains(.calendarConstraint(row)))
+      let lens = plan.itineraryList(focusedDay: 2, overrides: [:], mainMode: nil, travelTimes: [:],
+        autoSwitchThreshold: 1_200, now: nil, tripStartDate: nil)
+      #expect(lens.days[0].items.contains(.calendarConstraint(row)))
+
+      control.withLock { $0.event.title = "Call Accountant"; $0.event.temporal = temporal(day2, hour: 13) }
+      let (_, renamed) = try await refresh()
+      #expect(renamed.count == 1 && renamed[0].id == row.id)
+      #expect(renamed[0].title == "Call Accountant" && renamed[0].startTime == "13:00")
+      control.withLock { $0.event.temporal = temporal(day3, hour: 9) }
+      let (_, moved) = try await refresh()
+      #expect(moved.count == 1 && moved[0].id == row.id && moved[0].dayNumber == 3)
+      control.withLock { $0.event.temporal = temporal(outside, hour: 9); $0.outside = true }
+      let (_, removed) = try await refresh()
+      #expect(removed.isEmpty)
+      control.withLock { $0.event.temporal = temporal(day2, hour: 10); $0.outside = false }
+      let (_, returned) = try await refresh()
+      #expect(returned.count == 1 && returned[0].id == row.id && returned[0].dayNumber == 2)
+      control.withLock { $0.event.notes = "Bring the signed forms" }
+      let (_, noted) = try await refresh()
+      #expect(noted.first?.notes == "Bring the signed forms")
+      control.withLock { $0.event.notes = "Updated forms" }
+      let (_, edited) = try await refresh()
+      #expect(edited.first?.notes == "Updated forms")
+      control.withLock { $0.event.notes = " \n " }
+      let (_, blank) = try await refresh()
+      #expect(blank.first?.notes == nil)
+    }
+  }
 }
