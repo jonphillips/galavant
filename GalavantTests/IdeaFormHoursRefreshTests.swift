@@ -13,6 +13,27 @@ struct IdeaFormHoursRefreshTests {
   @Dependency(\.defaultDatabase) private var database
 
   @Test @MainActor
+  func cancellingRefreshKeepsTheSavedManualWeekday() async throws {
+    let edited = WeeklyHours(days: Array(repeating: .closed, count: 7))
+    let idea = try await database.write { db in
+      let party = try TravelParty.ensureDefault(in: db)
+      let idea = Idea(id: UUID(), name: "Spot", url: "https://spot.example", travelPartyID: party.id)
+      try Idea.insert { Idea.Draft(idea) }.execute(db)
+      try Idea.setOpeningHours(ideaID: idea.id, hours: "My hours", provenance: .manual, verifiedAt: Date(), in: db)
+      try Idea.setStructuredHours(ideaID: idea.id, hours: edited, provenance: .manual, verifiedAt: Date(), in: db)
+      return try #require(try Idea.find(idea.id).fetchOne(db))
+    }
+    let model = IdeaFormModel(draft: Idea.Draft(idea))
+    await model.supplementHours()
+    #expect(model.pendingHoursRefresh == .replaceManual)
+    model.pendingHoursRefresh = nil // Cancel dismisses the confirmation binding.
+    #expect(model.weeklyHours == edited)
+    let saved = try #require(try await database.read { db in try Idea.find(idea.id).fetchOne(db) })
+    #expect(saved.weeklyHours == edited)
+    #expect(saved.hoursProvenance == .manual)
+  }
+
+  @Test @MainActor
   func manualRefreshAsksBeforeWritingAndReplaceRefreshesHours() async throws {
     let html = """
       <html><head><script type="application/ld+json">{
