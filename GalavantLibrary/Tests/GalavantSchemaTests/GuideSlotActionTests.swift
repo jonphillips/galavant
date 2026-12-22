@@ -39,6 +39,22 @@ struct GuideSlotActionTests {
     #expect(after.alternatives(forStop: firstStopID)?.members.count == 2)
     #expect(after.itinerary[0].stops.map(\.id) == before.itinerary[0].stops.map(\.id))
     #expect(after.allLegs == before.allLegs)
+
+    let region = MapRegion(
+      id: UUID(), name: "Bavaria", centerLatitude: 48, centerLongitude: 11,
+      latitudeDelta: 2, longitudeDelta: 2)
+    let trip = try await database.read { db in try #require(try Trip.find(tripID).fetchOne(db)) }
+    let entries = try await database.read { db in
+      try TripIdea.where { $0.tripID.eq(tripID) }.fetchAll(db)
+    }
+    let guidePlan = TripPlan(
+      entries: entries, ideasByID: Dictionary(uniqueKeysWithValues: ideas.map { ($0.id, $0) }),
+      lengthInDays: 2, dayRegions: [TripDayRegion(id: UUID(), tripID: tripID, dayNumber: 1, regionID: region.id)])
+    let lens = GuideTripLens(
+      trip: trip, candidates: [], region: region, category: .dining, plan: guidePlan, calendar: .current)
+    let menu = GuideSlotMenu(
+      lens: lens, idea: Idea(id: UUID(), name: "Third lunch"), entries: entries, stays: [], calendar: .current)
+    #expect(menu.row(day: 1, meal: .lunch)?.detail == "Add as an option to First lunch · 2 options")
   }
 
   @Test func schedulePromotesExistingAndDeclinedIdeasIntoMealSlots() async throws {

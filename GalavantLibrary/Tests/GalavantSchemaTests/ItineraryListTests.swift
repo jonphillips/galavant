@@ -128,6 +128,43 @@ import Testing
     #expect(list.days[0].items.contains { if case .calendarConstraint = $0 { true } else { false } })
   }
 
+  @Test func snapshotRowsCarryNumbersTimesOptionsAndOverlap() throws {
+    let tripID = UUID()
+    let groupID = UUID()
+    let (museum, museumIdea) = stop(
+      tripID: tripID, ideaID: UUID(), schedule: .day(1), rank: 0, latitude: 41, longitude: 11)
+    let (lunch, lunchIdea) = stop(
+      tripID: tripID, ideaID: UUID(), schedule: .daypart(1, .lunch), rank: 1, groupID: groupID,
+      latitude: 42, longitude: 12)
+    let (otherLunch, otherLunchIdea) = stop(
+      tripID: tripID, ideaID: UUID(), schedule: .daypart(1, .lunch), rank: 2, groupID: groupID,
+      active: false, latitude: 43, longitude: 13)
+    let home = TripStay(id: UUID(), tripID: tripID, ideaID: nil, inlineTitle: "Home base", checkInDay: 1, checkOutDay: 3)
+    let inn = TripStay(id: UUID(), tripID: tripID, ideaID: nil, inlineTitle: "Inn", checkInDay: 2, checkOutDay: 3)
+    let ideas = [museumIdea, lunchIdea, otherLunchIdea]
+    var snapshot = TripPlanSnapshot()
+    let plan = snapshot.plan(for: TripPlanInputs(
+      tripID: tripID, lengthInDays: 3, tripIdeas: [museum, lunch, otherLunch], ideas: ideas,
+      tripStays: [home, inn], dayRegions: [], regions: [], calendarConstraints: [],
+      alternativeGroups: [TripAlternativeGroup(id: groupID, tripID: tripID, label: "Lunch")]))
+    let leg = LegKey(fromLat: 42, fromLon: 12, toLat: 41, toLon: 11)
+    let time = TravelTime(seconds: 600, meters: 900)
+
+    let list = plan.itineraryList(
+      focusedDay: nil, overrides: [:], mainMode: .walking, travelTimes: [leg: [.walking: time]],
+      autoSwitchThreshold: 1_200, now: nil, tripStartDate: nil)
+
+    let day = try #require(list.days.first)
+    #expect(day.sequence == [lunch.id: 1, museum.id: 2])
+    let connectors = day.items.compactMap { item -> TravelConnector? in
+      if case let .connector(connector) = item { connector } else { nil }
+    }
+    #expect(connectors.first { $0.leg == leg }?.travelTime == time)
+    // The row's "N options" title and its controls both render from the ring.
+    #expect(list.facts(forStop: lunch.id).ring?.members.map(\.id) == [lunch.id, otherLunch.id])
+    #expect(list.overlappingStayIDs == [home.id, inn.id])
+  }
+
   @Test func coordinateCollisionKeepsFirstLegIdentityForModes() throws {
     let tripID = UUID()
     let coordinates = [(40.0, 11.0), (41.0, 12.0), (40.0, 11.0), (41.0, 12.0)]

@@ -385,4 +385,164 @@ struct CalendarReconciliationAccessTests {
       #expect(final.2.contains { $0.kind == .movedOutsideTrip })
     }
   }
+
+  @Test(.dependencies {
+    // Unlink beats the earlier link by being newer, so this clock has to move.
+    let seconds = Mutex(1_700_000_000.0)
+    $0.date = DateGenerator { Date(timeIntervalSince1970: seconds.withLock { $0 += 1; return $0 }) }
+    $0.uuid = .incrementing
+  })
+  @MainActor
+  func linkFollowsCalendarAndUnlinkReturnsTheStopToAnytime() async throws {
+    let start = Date(timeIntervalSince1970: 1_850_000_000)
+    let (trip, idea, stop) = try await database.write { db in
+      let trip = try Trip.create(name: "Rome", certainty: .dated(start: start), lengthInDays: 3, in: db)
+      let idea = Idea(id: UUID(), name: "Ikigai")
+      try Idea.insert { Idea.Draft(idea) }.execute(db)
+      let stop = try TripIdea.pull(ideaID: idea.id, into: trip.id, status: .scheduled, in: db)
+      try TripIdea.schedule(.day(2), stopID: stop.id, in: db)
+      return (trip, idea, stop)
+    }
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+    let day2 = try #require(CalendarCivilDate(start, calendar: calendar).adding(days: 1))
+    let event = CalendarObservedEvent(
+      id: "ikigai", eventIdentifier: "ikigai", externalIdentifier: "ikigai-server", title: "Ikigai",
+      temporal: .floating(
+        start: CalendarCivilDateTime(date: day2, hour: 10, minute: 0)!,
+        end: CalendarCivilDateTime(date: day2, hour: 11, minute: 0)!),
+      calendarTitle: "Shared")
+    let history = Mutex(CalendarReconciliationLocalState())
+    try await withDependencies {
+      $0.placeMatcher = PlaceMatcher(geocode: { _ in nil }, search: { _ in [] })
+      $0.calendarSelectionStore = CalendarSelectionStore(calendarID: { "shared" }, setCalendarID: { _ in })
+      $0.calendarReconciliationHistoryStore = CalendarReconciliationHistoryStore(
+        state: { _ in history.withLock { $0 } },
+        setState: { _, state in history.withLock { $0 = state } })
+      $0.calendarIngestionClient = CalendarIngestionClient(
+        requestFullAccess: { true }, hasFullAccess: { true },
+        calendars: { [CalendarSource(id: "shared", title: "Shared")] },
+        events: { _, _ in [event] },
+        event: { _ in event }, eventsWithExternalIdentifier: { _ in [event] },
+        hasCalendarItemsWithExternalIdentifier: { _ in true })
+    } operation: {
+      func currentPlan() async throws -> TripPlan {
+        let entries = try await database.read { db in
+          try TripIdea.where { $0.tripID.eq(trip.id) }.fetchAll(db)
+        }
+        return TripPlan(entries: entries, ideasByID: [idea.id: idea], lengthInDays: 3)
+      }
+      func schedule() async throws -> Schedule? {
+        try await database.read { db in try TripIdea.find(stop.id).fetchOne(db)?.schedule }
+      }
+      let model = CalendarReconciliationModel()
+      await model.refresh(trip: trip, plan: try await currentPlan())
+      let candidate = try #require(model.candidates.first)
+      // A unique title with no Maps result lands in High-Confidence (`.automatic`).
+      guard case .automatic(_, basis: .exactName) = candidate.result else {
+        Issue.record("Expected a High-Confidence name match, got \(candidate.result)")
+        return
+      }
+      #expect(try await schedule() == .timed(2, start: "10:00", end: "11:00"))
+
+      await model.unlink(candidate, trip: trip, plan: try await currentPlan())
+      #expect(!model.isLinked(candidate))
+      #expect(try await schedule() == .day(2))
+      let fresh = CalendarReconciliationModel()
+      await fresh.refresh(trip: trip, plan: try await currentPlan())
+      #expect(try !fresh.isLinked(#require(fresh.candidates.first)))
+      #expect(try await schedule() == .day(2))
+
+      let resolved = try #require(try await currentPlan().itinerary[1].stops.first)
+      await model.link(
+        candidate, to: resolved, trip: trip, plan: try await currentPlan(), selectedCalendarID: "shared")
+      #expect(model.isLinked(candidate))
+      #expect(try await schedule() == .timed(2, start: "10:00", end: "11:00"))
+    }
+  }
+
+  @Test(.dependencies {
+    $0.date = .constant(Date(timeIntervalSince1970: 1_700_000_000))
+    $0.uuid = .incrementing
+  })
+  @MainActor
+  func ignoredEventStaysIgnoredUntilUnignoredOrDeleted() async throws {
+    let start = Date(timeIntervalSince1970: 1_850_000_000)
+    let trip = try await database.write { db in
+      try Trip.create(name: "Rome", certainty: .dated(start: start), lengthInDays: 3, in: db)
+    }
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+    let day2 = try #require(CalendarCivilDate(start, calendar: calendar).adding(days: 1))
+    let event = CalendarObservedEvent(
+      id: "tax", eventIdentifier: "tax", externalIdentifier: "tax-server", title: "Call Tax Advisor",
+      temporal: .floating(
+        start: CalendarCivilDateTime(date: day2, hour: 10, minute: 0)!,
+        end: CalendarCivilDateTime(date: day2, hour: 11, minute: 0)!),
+      calendarTitle: "Shared")
+    let control = Mutex((
+      granted: true, selected: Optional("shared"), deleted: false, reads: 0,
+      history: CalendarReconciliationLocalState()))
+    try await withDependencies {
+      $0.placeMatcher = PlaceMatcher(geocode: { _ in nil }, search: { _ in [] })
+      $0.calendarSelectionStore = CalendarSelectionStore(
+        calendarID: { control.withLock { $0.selected } },
+        setCalendarID: { id in control.withLock { $0.selected = id } })
+      $0.calendarReconciliationHistoryStore = CalendarReconciliationHistoryStore(
+        state: { _ in control.withLock { $0.history } },
+        setState: { _, state in control.withLock { $0.history = state } })
+      $0.calendarIngestionClient = CalendarIngestionClient(
+        requestFullAccess: { control.withLock { $0.granted } },
+        hasFullAccess: { control.withLock { $0.granted } },
+        calendars: { [CalendarSource(id: "shared", title: "Shared")] },
+        events: { _, _ in control.withLock { $0.reads += 1; return $0.deleted ? [] : [event] } },
+        event: { _ in control.withLock { $0.deleted ? nil : event } },
+        eventsWithExternalIdentifier: { _ in control.withLock { $0.deleted ? [] : [event] } },
+        hasCalendarItemsWithExternalIdentifier: { _ in control.withLock { !$0.deleted } })
+    } operation: {
+      let empty = TripPlan(entries: [], ideasByID: [:], lengthInDays: 3)
+      func saved() async throws -> (constraints: [String], ignored: [String]) {
+        try await database.read { db in
+          (
+            try CalendarTripConstraint.where { $0.tripID.eq(trip.id) }.fetchAll(db).map(\.title),
+            try CalendarIgnoredEvent.where { $0.tripID.eq(trip.id) }.fetchAll(db).map(\.title)
+          )
+        }
+      }
+      let model = CalendarReconciliationModel()
+      await model.refresh(trip: trip, plan: empty)
+      let candidate = try #require(model.candidates.first)
+      #expect(try await saved().constraints == ["Call Tax Advisor"])
+
+      await model.ignore(candidate, trip: trip, plan: empty)
+      #expect(model.state == .loaded)
+      #expect(model.candidates.isEmpty)
+      #expect(try await saved() == ([], ["Call Tax Advisor"]))
+      #expect(model.ignoredEvents.map(\.title) == ["Call Tax Advisor"])
+
+      // Un-ignore reconciles the cached read: it comes back at once, with no new Calendar read.
+      let reads = control.withLock { $0.reads }
+      await model.unignore(try #require(model.ignoredEvents.first), trip: trip, plan: empty)
+      #expect(model.candidates.map(\.input.event.title) == ["Call Tax Advisor"])
+      #expect(try await saved() == (["Call Tax Advisor"], []))
+      #expect(control.withLock { $0.reads } == reads)
+
+      await model.ignore(try #require(model.candidates.first), trip: trip, plan: empty)
+      control.withLock { $0.granted = false }
+      await model.refresh(trip: trip, plan: empty)
+      #expect(model.state == .accessDenied)
+      #expect(try await saved().ignored == ["Call Tax Advisor"])
+      control.withLock { $0.granted = true; $0.selected = nil }
+      await model.refresh(trip: trip, plan: empty)
+      #expect(model.state == .calendarSelectionRequired)
+      #expect(try await saved().ignored == ["Call Tax Advisor"])
+
+      control.withLock { $0.selected = "shared" }
+      await model.refresh(trip: trip, plan: empty)
+      control.withLock { $0.deleted = true }
+      #expect(try await saved().ignored == ["Call Tax Advisor"])
+      await model.refresh(trip: trip, plan: empty)
+      #expect(try await saved() == ([], []))
+    }
+  }
 }

@@ -428,7 +428,12 @@ struct TripPlanningSenseOfNowTests {
   func savingRecommendationNoteCreatesOnePastedTripDocument() async throws {
     let tripID = try await makeTrip(startDate: nil)
     let model = try await loadedModel(tripID: tripID)
-    model.recommendationHandoffPaste.note = "Look north for the deferred places."
+    model.startRecommendationHandoff()
+    model.pasteButtonTapped("""
+      {"summary":"Look north for the deferred places.","places":[{"name":"Plose"}]}
+      """)
+    #expect(model.recommendationReview.map(\.name) == ["Plose"])
+    #expect(model.recommendationHandoffPaste.note == "summary: Look north for the deferred places.")
 
     model.saveRecommendationHandoffNote()
     model.saveRecommendationHandoffNote()
@@ -438,7 +443,7 @@ struct TripPlanningSenseOfNowTests {
     }
     #expect(documents.count == 1)
     #expect(documents.first?.origin == .pasted)
-    #expect(documents.first?.body == "Look north for the deferred places.")
+    #expect(documents.first?.body == "summary: Look north for the deferred places.")
     #expect(model.recommendationHandoffPaste.noteSaved)
   }
 

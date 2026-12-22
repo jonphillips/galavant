@@ -3,6 +3,7 @@ import DependenciesTestSupport
 import Foundation
 import GalavantPlaces
 import GalavantSchema
+import OpeningHoursModel
 import SQLiteData
 import Testing
 
@@ -11,6 +12,51 @@ import Testing
 @Suite(.dependencies { try $0.bootstrapDatabase() })
 struct IdeaFormHoursRefreshTests {
   @Dependency(\.defaultDatabase) private var database
+
+  @Test @MainActor
+  func refreshFillsTheWholeWeekInTheOpenForm() async throws {
+    // The hours on the 2026-12-13 page (efforts/archive/hours-refresh-fills-weekly-grid.md).
+    let html = """
+      <html><head><script type="application/ld+json">{
+        "@context": "https://schema.org", "@type": "Restaurant", "name": "Spot",
+        "openingHoursSpecification": [
+          { "@type": "OpeningHoursSpecification", "dayOfWeek": ["Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], "opens": "11:30", "closes": "15:00" },
+          { "@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], "opens": "15:00", "closes": "17:00" },
+          { "@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], "opens": "17:00", "closes": "21:00" }
+        ]
+      }</script></head><body></body></html>
+      """
+    try await withDependencies {
+      $0.date = .constant(Date(timeIntervalSince1970: 1_780_000_000))
+      $0.pageFetcher = PageFetcher { url in FetchedDocument(html: html, effectiveURL: url) }
+    } operation: {
+      let idea = try await database.write { db in
+        let party = try TravelParty.ensureDefault(in: db)
+        let idea = Idea(id: UUID(), name: "Spot", url: "https://spot.example", travelPartyID: party.id)
+        try Idea.insert { Idea.Draft(idea) }.execute(db)
+        try Idea.setOpeningHours(
+          ideaID: idea.id, hours: "Old hours", provenance: .official, verifiedAt: Date(), in: db)
+        return try #require(try Idea.find(idea.id).fetchOne(db))
+      }
+      let model = IdeaFormModel(draft: Idea.Draft(idea))
+
+      await model.supplementHours()
+
+      let lunch = ServicePeriod(interval: OpenInterval(open: 690, close: 900))
+      let afternoon = ServicePeriod(interval: OpenInterval(open: 900, close: 1020))
+      let dinner = ServicePeriod(interval: OpenInterval(open: 1020, close: 1260))
+      for day in [Weekday.monday, .tuesday] {
+        #expect(model.weeklyHours[day] == .open([afternoon, dinner]))
+      }
+      for day in [Weekday.wednesday, .thursday, .friday, .saturday, .sunday] {
+        #expect(model.weeklyHours[day] == .open([lunch, afternoon, dinner]))
+      }
+      // The open form holds the new grid, with no confirmation or browser raised over it.
+      #expect(model.hoursStatus == "Hours updated.")
+      #expect(model.pendingHoursRefresh == nil)
+      #expect(model.hoursBrowserURL == nil)
+    }
+  }
 
   @Test @MainActor
   func cancellingRefreshKeepsTheSavedManualWeekday() async throws {
