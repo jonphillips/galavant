@@ -28,6 +28,98 @@ struct ChatInboxModelTests {
     var reads = 0
   }
 
+  @Test
+  func secondStagedRoundReusesSetWithoutDuplicateOptions() async throws {
+    let trip = try await database.write { db in try Trip.create(name: "Denmark", in: db) }
+    let token = UUID()
+    let firstText = "GV-HANDOFF: \(token)\n[{\"name\":\"Museum\"}]"
+    let secondText = "GV-HANDOFF: \(token)\n[{\"name\":\"Museum\"},{\"name\":\"Garden\"}]"
+    let state = Mutex(State())
+    let folder = ChatAccessFolder(containerURL: FileManager.default.temporaryDirectory, isDevelopment: true)
+    let firstURL = folder.inboxURL.appending(path: "20261105T120000Z-\(trip.id.uuidString).gvreturn")
+    let secondURL = folder.inboxURL.appending(path: "20261105T130000Z-\(trip.id.uuidString).gvreturn")
+    let (snapshots, continuation) = AsyncStream<[ChatInboxSnapshot]>.makeStream()
+    let oldEnabled = UserDefaults.standard.object(forKey: ChatInboxModel.enabledKey)
+    defer { UserDefaults.standard.set(oldEnabled, forKey: ChatInboxModel.enabledKey) }
+    try await withDependencies {
+      $0.handoffSessionStore.save = { session in state.withLock { $0.session = session } }
+      $0.handoffSessionStore.session = { id in state.withLock { $0.session?.id == id ? $0.session : nil } }
+      $0.chatInboxWatcher = { _ in ChatInboxObservation(snapshots: snapshots, stop: { continuation.finish() }) }
+      $0.chatAccessContainer = .init(resolveFolder: { folder }, resolveAndCreateInbox: { folder })
+      $0.chatInboxFiles = .init(
+        read: { $0 == firstURL ? firstText : secondText }, claim: { _, _, _ in }, maintain: { _, _, _ in })
+    } operation: {
+      let model = ChatInboxModel()
+      model.setEnabled(true)
+      defer { model.setEnabled(false) }
+      await model.prepare()
+      try await model.$trips.load()
+      snapshotsYield(firstURL, to: continuation)
+      while model.rows.first?.downloadState != .current {
+        await withCheckedContinuation { continuation in
+          withObservationTracking { _ = model.rows } onChange: { continuation.resume() }
+        }
+      }
+      let firstRow = try #require(model.rows.first)
+      let first = try #require(await model.open(firstRow))
+      snapshotsYield(secondURL, to: continuation)
+      while model.rows.first?.downloadState != .current {
+        await withCheckedContinuation { continuation in
+          withObservationTracking { _ = model.rows } onChange: { continuation.resume() }
+        }
+      }
+      let secondRow = try #require(model.rows.first)
+      let second = try #require(await model.open(secondRow))
+      #expect(first.sessionID == second.sessionID)
+      let candidates = try #require(state.withLock { $0.session }).recommendationCandidates()
+      #expect(candidates.map { $0.name ?? "" }.sorted() == ["Garden", "Museum"])
+      let stops = try await database.read { db in
+        try TripIdea.where { $0.tripID.eq(trip.id) }.fetchAll(db)
+      }
+      #expect(stops.count == 2)
+    }
+  }
+
+  @Test
+  func stagedRowNamesTripCountsOptionsAndHidesWhenChatAccessIsOff() async throws {
+    let trip = try await database.write { db in try Trip.create(name: "Denmark", in: db) }
+    let text = "GV-HANDOFF: \(UUID())\n[{\"name\":\"Museum\"},{\"name\":\"Garden\"}]"
+    let folder = ChatAccessFolder(containerURL: FileManager.default.temporaryDirectory, isDevelopment: true)
+    let url = folder.inboxURL.appending(path: "20261105T120000Z-\(trip.id.uuidString).gvreturn")
+    let (snapshots, continuation) = AsyncStream<[ChatInboxSnapshot]>.makeStream()
+    let oldEnabled = UserDefaults.standard.object(forKey: ChatInboxModel.enabledKey)
+    defer { UserDefaults.standard.set(oldEnabled, forKey: ChatInboxModel.enabledKey) }
+    try await withDependencies {
+      $0.chatInboxWatcher = { _ in ChatInboxObservation(snapshots: snapshots, stop: { continuation.finish() }) }
+      $0.chatAccessContainer = .init(resolveFolder: { folder }, resolveAndCreateInbox: { folder })
+      $0.chatInboxFiles = .init(read: { _ in text }, claim: { _, _, _ in }, maintain: { _, _, _ in })
+    } operation: {
+      let model = ChatInboxModel()
+      model.setEnabled(true)
+      defer { model.setEnabled(false) }
+      await model.prepare()
+      try await model.$trips.load()
+      snapshotsYield(url, to: continuation)
+      while model.rows.first?.downloadState != .current {
+        await withCheckedContinuation { continuation in
+          withObservationTracking { _ = model.rows } onChange: { continuation.resume() }
+        }
+      }
+      // The row renders "<trip> · N options" from this, and `readyCount` is Evaluate's badge.
+      #expect(model.rows.map(\.destination) == [.candidates(trip, count: 2)])
+      #expect(model.readyCount == 1)
+
+      // Evaluate shows its From Chat section only when `rows` is non-empty.
+      model.setEnabled(false)
+      #expect(model.rows.isEmpty)
+      #expect(model.readyCount == 0)
+    }
+  }
+
+  private func snapshotsYield(_ url: URL, to continuation: AsyncStream<[ChatInboxSnapshot]>.Continuation) {
+    continuation.yield([ChatInboxSnapshot(url: url, name: url.lastPathComponent, isCurrent: true)])
+  }
+
   @Test(arguments: ["retry", "alreadyClaimed", "nothingRemaining"])
   func openSavesBeforeClaimAndHandlesFailures(scenario: String) async throws {
     let trip = try await database.write { db in try Trip.create(name: "Denmark", in: db) }
@@ -192,9 +284,12 @@ struct ChatInboxModelTests {
       #expect(model.rowErrors[url] == nil)
       try await database.read { db in
         let rowCount = try TripIdea.where { $0.tripID.eq(trip.id) }.fetchCount(db)
-        let documentCount = try TripDocument.where { $0.tripID.eq(trip.id) }.fetchCount(db)
+        let documents = try TripDocument.where { $0.tripID.eq(trip.id) }.fetchAll(db)
         #expect(rowCount == 1)
-        #expect(documentCount == 1)
+        #expect(documents.count == 1)
+        #expect(documents.first?.origin == .seed)
+        #expect(documents.first?.body == "A morning at the museum.")
+        #expect(try Trip.find(trip.id).fetchOne(db) != nil)
       }
     }
   }

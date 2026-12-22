@@ -256,6 +256,23 @@ import Testing
     #expect(basis == .exactName)
   }
 
+  @Test func sameDayNamedReservationWithLocationLinksWithoutAConstraint() {
+    let noma = Idea(id: UUID(), name: "Noma", mapItemIdentifier: "maps-noma")
+    let stop = stop(idea: noma, day: 1)
+    var reservation = event(title: "Noma", identifier: "noma-reservation")
+    reservation.location = "Refshalevej 96"
+    let input = ingestedEvent(
+      event: reservation, matchedPlace: CalendarMatchedPlace(name: "Noma", mapItemIdentifier: "maps-noma"))
+    let candidates = CalendarReconciliation.candidates(for: [input], trip: trip(), plan: plan([stop], ideas: [noma]))
+    let automatic = CalendarReconciliation.automaticPlan(
+      candidates: candidates, localState: CalendarReconciliationLocalState(),
+      observedAt: Date(timeIntervalSince1970: 1), makeHistoryID: UUID.init)
+    #expect(automatic.applications.map(\.stopID) == [stop.id])
+    let constraints = CalendarReconciliation.constraintPlan(
+      candidates: candidates, tripID: stop.tripID, calendarID: "shared", localState: automatic.localState)
+    #expect(constraints.upserts.isEmpty)
+  }
+
   @Test func nearbyDifferentMapsPlacesWithASharedTokenAreProposalOnly() {
     let dichter = Idea(
       id: UUID(),

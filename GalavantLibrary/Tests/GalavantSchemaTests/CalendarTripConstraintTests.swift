@@ -623,6 +623,46 @@ struct CalendarTripConstraintTests {
     #expect(rekeyed.localState.linkedConstraints.count == 1)
   }
 
+  @Test func dailyAllDaySeriesRekeysEveryOccurrenceWhenTimed() throws {
+    let days = (11...13).map { CalendarCivilDate(year: 2026, month: 8, day: $0)! }
+    let allDay = days.enumerated().map { index, day in
+      CalendarObservedEvent(
+        id: "all-day-\(index)", eventIdentifier: "all-day-\(index)", externalIdentifier: "series-1",
+        title: "Morning check-in", temporal: .allDay(start: day, endExclusive: day.adding(days: 1)!),
+        recurrence: CalendarEventRecurrence(originalOccurrence: .allDay(day), isDetached: false),
+        calendarTitle: "Family")
+    }
+    func candidates(_ events: [CalendarObservedEvent]) -> [CalendarReconciliationCandidate] {
+      events.enumerated().map { index, event in
+        CalendarReconciliationCandidate(
+          input: CalendarIngestedEvent(event: event, itineraryTimeZone: timeZone), result: .unmatched,
+          projection: .day(index + 1, timeZone: timeZone), temporalContext: CalendarTripTemporalContext(
+            tripStart: days[0], dayCount: 3))
+      }
+    }
+    let initial = CalendarReconciliation.constraintPlan(
+      candidates: candidates(allDay), tripID: tripID, calendarID: calendarID,
+      localState: CalendarReconciliationLocalState(), regionTimeZone: timeZone)
+    #expect(initial.upserts.map(\.dayNumber) == [1, 2, 3])
+    #expect(initial.upserts.allSatisfy { $0.isAllDay })
+    let timed = days.enumerated().map { index, day in
+      let start = date(day: day.day, hour: 8)
+      return CalendarObservedEvent(
+        id: "timed-\(index)", eventIdentifier: "timed-\(index)", externalIdentifier: "series-1",
+        title: "Morning check-in", temporal: .absolute(
+          start: start, end: start.addingTimeInterval(3_600), timeZone: timeZone),
+        recurrence: CalendarEventRecurrence(originalOccurrence: .absolute(start), isDetached: false),
+        calendarTitle: "Family")
+    }
+    let changed = CalendarReconciliation.constraintPlan(
+      candidates: candidates(timed), tripID: tripID, calendarID: calendarID,
+      localState: initial.localState, regionTimeZone: timeZone)
+    #expect(changed.upserts.map(\.dayNumber) == [1, 2, 3])
+    #expect(changed.upserts.allSatisfy { !$0.isAllDay })
+    #expect(Set(changed.deletions) == Set(initial.upserts.map(\.id)))
+    #expect(changed.localState.linkedConstraints.count == 3)
+  }
+
   @Test func constraintUpsertAndProvenanceDeletionRoundTrip() async throws {
     let trip = try await database.write { db in
       try Trip.create(name: "Rome", in: db)
