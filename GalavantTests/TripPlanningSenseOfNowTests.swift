@@ -177,6 +177,70 @@ struct TripPlanningSenseOfNowTests {
     #expect(model.planBuildCount == 2)
   }
 
+  @Test
+  @MainActor
+  func observedPlanTracksIdeaRenameAndTripLength() async throws {
+    let tripID = try await makeTrip(startDate: nil, lengthInDays: 2)
+    let ideaID = UUID()
+    try await database.write { db in
+      try Idea.insert { Idea.Draft(Idea(id: ideaID, name: "Old name")) }.execute(db)
+      let stop = try TripIdea.pull(ideaID: ideaID, into: tripID, status: .scheduled, in: db)
+      try TripIdea.schedule(.day(1), stopID: stop.id, in: db)
+    }
+    let model = TripPlanningModel(tripID: tripID)
+    try await loadPlanInputs(model)
+    #expect(model.plan.itinerary[0].stops.first?.content.title == "Old name")
+    #expect(model.plan.itinerary.count == 2)
+    let changed = Mutex(false)
+    withObservationTracking { _ = model.plan } onChange: { changed.withLock { $0 = true } }
+    try await database.write { db in
+      try Idea.find(ideaID).update { $0.name = #bind("New name") }.execute(db)
+      try Trip.find(tripID).update { $0.lengthInDays = #bind(4) }.execute(db)
+    }
+    try await model.$ideas.load()
+    try await model.$trips.load()
+    #expect(changed.withLock { $0 })
+    #expect(model.plan.itinerary[0].stops.first?.content.title == "New name")
+    #expect(model.plan.itinerary.map(\.number) == [1, 2, 3, 4])
+    try await database.write { db in
+      try Trip.find(tripID).update { $0.lengthInDays = #bind(1) }.execute(db)
+    }
+    try await model.$trips.load()
+    #expect(model.plan.itinerary.map(\.number) == [1])
+  }
+
+  @Test(.dependencies { $0.date = .constant(noon(onDay: 2)) })
+  @MainActor
+  func dayLensMovePersistsAndUpdatesMoveActions() async throws {
+    let tripID = try await makeTrip(startDate: nil)
+    let stops = (0..<3).map { index in
+      var stop = TripIdea.freeform(id: UUID(), tripID: tripID, title: "Stop \(index)", shortlistRank: index)
+      stop.apply(.day(1))
+      stop.dayRank = Double(index)
+      return stop
+    }
+    try await database.write { db in
+      try TripIdea.insert { stops.map(TripIdea.Draft.init) }.execute(db)
+    }
+    let model = TripPlanningModel(tripID: tripID)
+    try await loadPlanInputs(model)
+    let initial = model.itineraryList(focusedDay: 1)
+    #expect(initial.days[0].stops.map(\.id) == stops.map(\.id))
+    #expect(!initial.facts(forStop: stops[0].id).canMoveEarlier)
+    #expect(!initial.facts(forStop: stops[2].id).canMoveLater)
+
+    let order = [stops[1].id, stops[2].id, stops[0].id]
+    model.reorderDayStops(order, on: 1, moving: stops[0].id)
+    let reloaded = TripPlanningModel(tripID: tripID)
+    try await loadPlanInputs(reloaded)
+    let moved = reloaded.itineraryList(focusedDay: 1)
+    #expect(moved.days[0].stops.map(\.id) == order)
+    #expect(!moved.facts(forStop: stops[1].id).canMoveEarlier)
+    #expect(moved.facts(forStop: stops[1].id).canMoveLater)
+    #expect(moved.facts(forStop: stops[0].id).canMoveEarlier)
+    #expect(!moved.facts(forStop: stops[0].id).canMoveLater)
+  }
+
   private func recommendationSession(tripID: Trip.ID) -> HandoffSession {
     HandoffSession(
       sourceType: "trip",
