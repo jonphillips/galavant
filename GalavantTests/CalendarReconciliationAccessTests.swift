@@ -224,7 +224,7 @@ struct CalendarReconciliationAccessTests {
     let original = CalendarObservedEvent(
       id: "tax", eventIdentifier: "tax", externalIdentifier: "tax-server", title: "Call Tax Advisor",
       temporal: temporal(day2, hour: 10), calendarTitle: "Shared")
-    let control = Mutex((event: original, outside: false, history: CalendarReconciliationLocalState()))
+    let control = Mutex((event: original, outside: false, deleted: false, history: CalendarReconciliationLocalState()))
     try await withDependencies {
       $0.placeMatcher = PlaceMatcher(geocode: { _ in nil }, search: { _ in [] })
       $0.calendarSelectionStore = CalendarSelectionStore(calendarID: { "shared" }, setCalendarID: { _ in })
@@ -234,10 +234,10 @@ struct CalendarReconciliationAccessTests {
       $0.calendarIngestionClient = CalendarIngestionClient(
         requestFullAccess: { true }, hasFullAccess: { true },
         calendars: { [CalendarSource(id: "shared", title: "Shared")] },
-        events: { _, _ in control.withLock { $0.outside ? [] : [$0.event] } },
-        event: { _ in control.withLock { $0.event } },
-        eventsWithExternalIdentifier: { _ in control.withLock { [$0.event] } },
-        hasCalendarItemsWithExternalIdentifier: { _ in true })
+        events: { _, _ in control.withLock { $0.outside || $0.deleted ? [] : [$0.event] } },
+        event: { _ in control.withLock { $0.deleted ? nil : $0.event } },
+        eventsWithExternalIdentifier: { _ in control.withLock { $0.deleted ? [] : [$0.event] } },
+        hasCalendarItemsWithExternalIdentifier: { _ in control.withLock { !$0.deleted } })
     } operation: {
       @MainActor func refresh() async throws -> (CalendarReconciliationModel, [CalendarTripConstraint]) {
         let prior = try await database.read { db in
@@ -289,6 +289,10 @@ struct CalendarReconciliationAccessTests {
       control.withLock { $0.event.notes = " \n " }
       let (_, blank) = try await refresh()
       #expect(blank.first?.notes == nil)
+      control.withLock { $0.deleted = true }
+      let (deleted, remaining) = try await refresh()
+      #expect(remaining.isEmpty)
+      #expect(deleted.candidates.isEmpty && deleted.candidateForLink == nil)
     }
   }
 }
