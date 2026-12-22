@@ -6,7 +6,7 @@ import SwiftUI
 /// automatic Apple Maps match is a best-effort guess — it can land on a junk hit
 /// or, for pages with only a bare name (koancph.dk), come up empty — so the user
 /// needs a way to search and pick the right place. Reuses the package's debounced
-/// `MapPlaceSearchModel`/`PlaceSearchClient`; tapping a result applies it to the
+/// `MapPlaceSearchModel`/`MapPlaceSearchClient`; tapping a result applies it to the
 /// capture draft and pops back. Internal to `GalavantCaptureUI` — `CaptureConfirmView`
 /// pushes it.
 struct LocationSearchView: View {

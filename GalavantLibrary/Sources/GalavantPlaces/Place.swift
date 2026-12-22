@@ -90,6 +90,13 @@ extension Place {
   }
 }
 
+extension MapPlaceSearchResult {
+  /// Galavant's kind for a result row, from the raw MapKit category the package carries.
+  public var kind: IdeaKind? {
+    pointOfInterestCategory.flatMap { IdeaKind(pointOfInterestCategoryRawValue: $0) }
+  }
+}
+
 extension MapPlaceRegion {
   public init(_ region: MapRegion) {
     self.init(

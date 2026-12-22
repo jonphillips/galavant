@@ -79,8 +79,8 @@ struct MapPlaceSearchOverlay: View {
                   // "Lautersee") would render identically. Fall back to the kind
                   // label so the icon isn't the only thing telling them apart.
                   name: result.title,
-                  subtitle: result.subtitle.isEmpty ? (result.pointOfInterestCategory.flatMap { IdeaKind(pointOfInterestCategoryRawValue: $0) }?.label ?? "") : result.subtitle,
-                  systemImage: result.pointOfInterestCategory.flatMap { IdeaKind(pointOfInterestCategoryRawValue: $0) }?.systemImage ?? "mappin"
+                  subtitle: result.subtitle.isEmpty ? (result.kind?.label ?? "") : result.subtitle,
+                  systemImage: result.kind?.systemImage ?? "mappin"
                 )
               }
               .buttonStyle(.plain)
