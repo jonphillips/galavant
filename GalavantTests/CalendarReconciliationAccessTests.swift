@@ -13,6 +13,17 @@ import Testing
 struct CalendarReconciliationAccessTests {
   @Dependency(\.defaultDatabase) private var database
 
+  @Test func freeEventHasCalendarDetail() throws {
+    let start = Date(timeIntervalSince1970: 1_850_000_000)
+    let commitment = try #require(CalendarCommitment(
+      temporal: .absolute(start: start, end: start.addingTimeInterval(3_600),
+        timeZone: TimeZone(secondsFromGMT: 0)!), availability: .free))
+    let constraint = try #require(CalendarTripConstraint(
+      id: UUID(), tripID: UUID(), sourceIdentityHash: "free", title: "Free event",
+      dayNumber: 1, startTime: "10:00", endTime: "11:00", commitment: commitment))
+    #expect(calendarConstraintDetail(constraint) == "Marked free in Calendar")
+  }
+
   @Test(.dependencies {
     $0.date = .constant(Date(timeIntervalSince1970: 1_700_000_000))
     $0.uuid = .incrementing
