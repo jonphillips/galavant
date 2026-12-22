@@ -29,6 +29,10 @@ already its consumer.
 1. **The page half of `CaptureExtraction.input(from:)` calls `SharedWebPage.from(providers)`.** Steps 1 and 2 (the
    JS preprocessing results, then the bare-URL fetch) and `fetchHTML` are deleted. A page becomes
    `Input(html: page.html ?? "", url: page.url)`, so a failed fetch behaves as today: the URL arrives with no HTML.
+   A non-2xx response counts as a failed fetch, because `SharedWebPage` drops its body (answered on #293). The old
+   fallback parsed whatever came back, but a 403 or 404 body is a bot challenge or an error page. Seeding a capture
+   from it puts "Just a moment…" or "Page not found" where the place should be. Safari shares are unaffected, since
+   they arrive as the rendered DOM and are never fetched.
    The location half (step 0) is untouched in this slice. `ExtensionPreProcessing.js` stays Galavant's: it already
    returns `html` and `url` under the keys `SharedWebPage` reads. `GalavantShare` declares the `WebExtractorKit`
    product in `project.yml` (verification.md § XcodeGen: an undeclared product drops on regenerate).
@@ -55,7 +59,17 @@ already its consumer.
    `PageParser.parse(html:sourceURL:).imageURLs` equals `PageImageCandidates.urls(inHTML:pageURL:)` for the
    same page URL. A fix to either copy that the other lacks turns it red. That's the seam ledger's trigger to
    expose the two passes from the package.
+
+   One fix has already drifted (answered on #293). In Galavant's `BodyImageExtractor.cssURLs`, the guard is
+   `css.contains("url(")`, which is case-sensitive, so it throws away `URL(...)` before the case-insensitive regex
+   runs. CSS function names are case-insensitive, and the package's guard is too. Galavant's copy takes the
+   package's guard, `css.range(of: "url(", options: .caseInsensitive) != nil`, and the fixture gains an uppercase
+   `URL(...)` background. Nothing else in the pass changes. The `<noscript>` fallback stays in the body as
+   specified. SwiftSoup parses body `<noscript>` content as elements, so the general `<img>` scan finds it as well
+   as the dedicated pass. That's fine: the test pins what both copies output, not which pass found an image, and
+   both copies carry the same dedicated pass. Add no test seam for it.
 4. **No behavior change apart from the bug.** No call site changes what it passes or what it does with the result.
+   There are two exceptions, both the package's behavior: D1's non-2xx rule, and D3's case-insensitive `url(` guard.
 
 ### Tests
 
