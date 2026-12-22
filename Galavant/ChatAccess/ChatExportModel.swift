@@ -91,7 +91,8 @@ final class ChatExportModel: NSObject {
   }
 
   @objc private func didEnterBackground() {
-    Task { await refreshModel.appDidEnterBackground() }
+    // Start the background task before this callback returns.
+    Task.immediate { await refreshModel.appDidEnterBackground() }
   }
 
   func refresh() async { await refreshModel.refresh() }
