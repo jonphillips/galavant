@@ -59,9 +59,14 @@ struct AppContainer: View {
     .environment(router)
     .environment(browserModel)
     .onAppear {
+      #if DEBUG
+        let launchScreen = UITestLaunch.screen
+      #else
+        let launchScreen: AppScreen? = nil
+      #endif
       router.restore(
-        selection: storedSelection,
-        openTripID: storedOpenTripID.flatMap(UUID.init(uuidString:))
+        selection: launchScreen ?? storedSelection,
+        openTripID: launchScreen == nil ? storedOpenTripID.flatMap(UUID.init(uuidString:)) : nil
       )
     }
     .onChange(of: router.selection) { _, selection in storedSelection = selection }

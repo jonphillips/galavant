@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+full=0
+list=0
+base=""
+for arg in "$@"; do
+  case "$arg" in
+    --full) full=1 ;;
+    --list) list=1 ;;
+    -*) echo "verify: unknown option $arg" >&2; exit 1 ;;
+    *) if [[ -n "$base" ]]; then echo "verify: too many bases" >&2; exit 1; fi; base="$arg" ;;
+  esac
+done
+commands=("scripts/check-drift.sh")
+if [[ "$full" == 1 ]]; then
+  commands+=("scripts/app-tests --all")
+else
+  base="${base:-$(git merge-base HEAD origin/main)}"
+  tracked="$(git -c core.quotepath=false diff --no-renames --name-only "$base")"
+  untracked="$(git -c core.quotepath=false ls-files --others --exclude-standard)"
+  changed="$(printf '%s\n%s\n' "$tracked" "$untracked" | LC_ALL=C sort -u)"
+  if printf '%s\n' "$changed" | grep -Eq '^(Galavant/|GalavantShare/|GalavantTests/|GalavantUITests/|GalavantLibrary/Sources/|project\.yml$)'; then
+    # Only *Tests.swift files name a class to select; any other UI-test source is shared, so run them all.
+    if printf '%s\n' "$changed" | grep -qx 'project\.yml' ||
+      printf '%s\n' "$changed" | grep '^GalavantUITests/.*\.swift$' | grep -qv 'Tests\.swift$'; then
+      commands+=("scripts/app-tests --all")
+    else
+      classes="$(while IFS= read -r path; do
+        case "$path" in
+          (GalavantUITests/*.swift)
+            if [[ -f "$path" ]]; then class="${path##*/}"; printf '%s\n' "${class%.swift}"; fi ;;
+        esac
+      done <<< "$changed" | LC_ALL=C sort -u | tr '\n' ' ' | sed 's/ $//')"
+      commands+=("scripts/app-tests${classes:+ $classes}")
+    fi
+  fi
+fi
+if [[ "$list" == 1 ]]; then printf '%s\n' "${commands[@]}"; exit 0; fi
+quiet_run="${JON_PLATFORM:-$HOME/code/jon-platform}/scripts/quiet-run"
+for command in "${commands[@]}"; do
+  read -r -a args <<< "$command"
+  "$quiet_run" "${args[@]}"
+done

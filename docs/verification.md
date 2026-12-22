@@ -14,28 +14,25 @@ jon-platform's `quiet-run`, so only errors and verdicts print and the full logs 
 boots a simulator.
 
 The `build-for-testing` stage exists because `GalavantUITests` is compiled by nothing else here and
-run by nothing in CI, which is exactly how a test target rots unnoticed. `GALAVANT_SKIP_TEST_BUILD=1`
+run by nothing in CI. The full tier runs it on the nightly runner. `GALAVANT_SKIP_TEST_BUILD=1`
 skips it and says so loudly.
 
 Start with the narrowest check (`swift test --package-path GalavantLibrary --filter …`), and run the
 full gate once before marking a PR ready.
 
-## App-target tests (run headless when a dispatch touches app models)
+## Verification tiers
 
-```bash
-~/code/jon-platform/scripts/quiet-run xcodebuild test-without-building -scheme Galavant \
-  -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -only-testing:GalavantTests \
-  -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO
-```
+Run `scripts/verify` before marking a PR ready. It runs the drift gate and selects app and UI tests
+from the changed paths. `~/code/jon-platform/scripts/ran --required` checks that each required command
+passed on the current tree; closeout runs this check. While iterating, run the brief's own test alone.
+`scripts/verify --full` runs all app and UI tests as well as the drift gate; the nightly runner uses it.
+Use `scripts/verify --list` to see the commands without running them.
 
-Check the "Test run with N tests" line, not just the exit code: see the XcodeGen trap below.
-
-**This is allowed under compile-only.** It boots a simulator only to host the test bundle: nobody looks
-at the app, and nothing is launched by hand, tapped, or screenshotted. A brief that says "compile only, no
-simulator walkthrough" still requires this run whenever its done-criteria list app-target tests. If a
-sandbox or approval step refuses the command for using a simulator, request escalation and cite this
-paragraph. Don't skip the run. A PR that skips it isn't green. (Plan snapshot, PR 218: the skipped run
-hid a failing test.)
+App tests run headless on the iPhone simulator. Check the “Test run with N tests” line, not just the
+exit code: see the XcodeGen trap below. A brief that changes a screen pins a UI test in that
+screen's UI-test class. Every UI test launches through `GalavantUITestCase` with its own store.
+These automated test runs are allowed under compile-only: they are not a simulator walkthrough. If a
+sandbox refuses the simulator, request escalation; a skipped required run is not green.
 
 ## XcodeGen: the project is generated and never committed
 

@@ -3,6 +3,11 @@
 History, newest first. The PR that completes a dispatch adds its entry naming its branch
 (jon-platform ADR-0005 D5). No dispatch reads this file.
 
+## 2026-12-21 — Verify in tiers: scripts/verify runs what the slice touched (`effort/verify-in-tiers`)
+
+- **Result:** Adds scripts/verify and scripts/app-tests for slice and full verification, and gives each simulator UI test its own temporary store and defaults suite, kept off the chat folder.
+- **Verification:** Ran against b31f870 (pushed to origin/effort/verify-in-tiers). Passed: scripts/app-tests --all; xcodebuild test -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile; scripts/check-drift.sh; xcodebuild build-for-testing -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO; swift test --package-path GalavantMCP; swift test --package-path GalavantLibrary; swiftlint lint --strict. Failed: none. Also passed: scripts/verify --full and scripts/verify (each runs scripts/check-drift.sh and scripts/app-tests --all: 4 UI tests and 86 app tests with 1 known issue, then the drift gate's library and MCP suites); ran --required; scripts/tests/verify.sh under /bin/bash 3.2.57 (with /bin first on PATH, so the inner scripts ran 3.2 too) and Homebrew bash 5.3.20. The 3.2 run first failed: it could not parse the unparenthesized case pattern inside a command substitution in scripts/verify, fixed in b31f870.
+
 ## 2026-12-21 — Adopt MapPlacesKit for place search (`effort/shared-package-adoption-s2`)
 
 - **Result:** Search and map feature resolution use MapPlacesKit, with Galavant mappings preserving place and region facts. Location shares retain their existing readers as the architect directed.

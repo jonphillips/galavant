@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+if [[ ! -e Config/Secrets.xcconfig ]]; then
+  cp Config/Secrets.xcconfig.example Config/Secrets.xcconfig
+fi
