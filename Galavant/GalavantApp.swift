@@ -23,6 +23,7 @@ struct GalavantApp: App {
             if UITestLaunch.isActive {
               UITestLaunch.clearIdentityForNewStore()
               $0.defaultAppStorage = UITestLaunch.defaults
+              $0.chatAccessContainer = UITestLaunch.chatAccessContainer
               try $0.bootstrapDatabase(path: UITestLaunch.storeURL.path(percentEncoded: false), syncMode: .disabled)
             } else {
               try $0.bootstrapDatabase()

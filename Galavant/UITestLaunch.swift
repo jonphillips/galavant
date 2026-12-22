@@ -1,4 +1,5 @@
 #if DEBUG
+  import ChatAccessKit
   import Foundation
 
   enum UITestLaunch {
@@ -22,6 +23,14 @@
     static func clearIdentityForNewStore() {
       guard !FileManager.default.fileExists(atPath: storeURL.path(percentEncoded: false)) else { return }
       defaults.removeObject(forKey: "currentPlannerID")
+    }
+
+    /// A test launch must not reach the real chat folder, even if the installed app has Chat Access on.
+    static var chatAccessContainer: ChatAccessContainerClient {
+      ChatAccessContainerClient(
+        resolveFolder: { throw CocoaError(.featureUnsupported) },
+        resolveAndCreateInbox: { throw CocoaError(.featureUnsupported) }
+      )
     }
 
     static var screen: AppScreen? {
