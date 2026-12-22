@@ -34,6 +34,7 @@ qr="${JON_PLATFORM:-$HOME/code/jon-platform}/scripts/quiet-run"
 
 # The Xcode project is generated, not committed (jon-platform docs/ios/drift-control.md), so
 # build it from project.yml before anything reads the scheme or runs xcodebuild.
+scripts/ensure-config
 xcodegen generate --quiet
 
 # Same gate as .githooks/pre-commit and ci.yml's lint job.

@@ -4,6 +4,7 @@ import Dependencies
 import GalavantSchema
 import OSLog
 import Observation
+import Sharing
 import SQLiteData
 import SwiftUI
 import UserNotifications
@@ -21,6 +22,7 @@ struct GalavantApp: App {
           #if DEBUG
             if UITestLaunch.isActive {
               UITestLaunch.clearIdentityForNewStore()
+              $0.defaultAppStorage = UITestLaunch.defaults
               try $0.bootstrapDatabase(path: UITestLaunch.storeURL.path(percentEncoded: false), syncMode: .disabled)
             } else {
               try $0.bootstrapDatabase()

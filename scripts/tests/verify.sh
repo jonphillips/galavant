@@ -8,7 +8,7 @@ git init -q
 git config user.name Fixture
 git config user.email fixture@example.com
 mkdir -p scripts Galavant GalavantMCP GalavantLibrary/Sources GalavantUITests
-cp "$root/scripts/verify" "$root/scripts/app-tests" scripts/
+cp "$root/scripts/verify" "$root/scripts/app-tests" "$root/scripts/ensure-config" scripts/
 echo base > base
 git add .
 git commit -qm base
@@ -23,8 +23,10 @@ check() {
 expected='scripts/check-drift.sh'
 echo docs > notes.md
 check --list
+rm notes.md
 echo mcp > GalavantMCP/file.swift
 check --list
+rm GalavantMCP/file.swift
 echo app > Galavant/App.swift
 expected=$'scripts/check-drift.sh\nscripts/app-tests'
 check --list
@@ -77,4 +79,14 @@ git add GalavantUITests/PoolMapUITests.swift
 git commit -qm ui
 git rm -q GalavantUITests/PoolMapUITests.swift
 check --list HEAD
+if scripts/verify --list definitely-not-a-ref > /dev/null 2>&1; then
+  echo 'verify accepted an invalid base' >&2; exit 1
+fi
+mkdir Config
+printf 'example\n' > Config/Secrets.xcconfig.example
+scripts/ensure-config
+cmp Config/Secrets.xcconfig.example Config/Secrets.xcconfig
+printf 'existing\n' > Config/Secrets.xcconfig
+scripts/ensure-config
+[[ "$(cat Config/Secrets.xcconfig)" == existing ]]
 echo 'verify fixtures passed'

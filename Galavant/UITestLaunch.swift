@@ -1,6 +1,5 @@
 #if DEBUG
   import Foundation
-  import Sharing
 
   enum UITestLaunch {
     static var isActive: Bool { CommandLine.arguments.contains("-GalavantUITest") }
@@ -12,10 +11,17 @@
       return FileManager.default.temporaryDirectory.appending(path: "GalavantUITest-\(id.uuidString).sqlite")
     }
 
+    static var defaults: UserDefaults {
+      guard let name = ProcessInfo.processInfo.environment["GALAVANT_UITEST_STORE"],
+        let id = UUID(uuidString: name),
+        let defaults = UserDefaults(suiteName: "com.jonphillips.galavant.uitest.\(id.uuidString)")
+      else { fatalError("GALAVANT_UITEST_STORE must be a UUID") }
+      return defaults
+    }
+
     static func clearIdentityForNewStore() {
       guard !FileManager.default.fileExists(atPath: storeURL.path(percentEncoded: false)) else { return }
-      @Shared(.appStorage("currentPlannerID")) var planner = ""
-      $planner.withLock { $0 = "" }
+      defaults.removeObject(forKey: "currentPlannerID")
     }
 
     static var screen: AppScreen? {

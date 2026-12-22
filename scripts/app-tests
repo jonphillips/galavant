@@ -16,6 +16,7 @@ fi
 if [[ -z "${DEVELOPER_DIR:-}" && -d /Applications/Xcode-beta.app/Contents/Developer ]]; then
   export DEVELOPER_DIR=/Applications/Xcode-beta.app/Contents/Developer
 fi
+scripts/ensure-config
 xcodegen generate --quiet
 quiet_run="${JON_PLATFORM:-$HOME/code/jon-platform}/scripts/quiet-run"
 "$quiet_run" xcodebuild test -scheme Galavant \
