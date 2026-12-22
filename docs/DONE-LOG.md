@@ -3,6 +3,20 @@
 History, newest first. The PR that completes a dispatch adds its entry naming its branch
 (jon-platform ADR-0005 D5). No dispatch reads this file.
 
+## 2026-12-22 — Owed device passes covered by tests (`effort/gates-to-tests`)
+
+- **Result:** Tests now prove the steps dropped from seven owed passes. No app code changed.
+  - **M5 real-device gate**, shortened: `TripTests.updateSlidingStartDateRederivesPinnedStopsOnly`.
+  - **Chat access**, shortened: `ChatInboxModelTests`, `TripPlanningSenseOfNowTests.savingRecommendationNoteCreatesOnePastedTripDocument`, `GalavantMCPTests`.
+  - **Plan snapshot**, shortened: `ItineraryListTests.snapshotRowsCarryNumbersTimesOptionsAndOverlap`, `TripPlanningSenseOfNowTests`.
+  - **Filling slots from the guide**, shortened: `GuideSlotActionTests.twoGuideRestaurantsShareLunchWithoutChangingTheRoute`.
+  - **M7 calendar dogfood**, shortened: `CalendarReconciliationAccessTests`, `CalendarReconciliationTests`, `CalendarTripConstraintTests`, `CalendarPlanRepairTests`.
+  - **day-design-writes-in-place**, shortened: `DayMoveTests`.
+  - **booking-calendar-reminder**, shortened: `BookingCalendarReminderTests`, `CalendarReconciliationTests`, `SettingsUITests`.
+  - **hours-refresh-fills-weekly-grid**, covered by `IdeaFormHoursRefreshTests`; the line stays until the architect retires it.
+  - **Sync failure status** and **handoff-menu-adoption** stay as they were: one claim each has no test.
+- **Verification:** Ran against e96e11a (pushed to origin/effort/gates-to-tests). Passed: scripts/app-tests SettingsUITests TripHandoffUITests; xcodebuild test -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile -only-testing:GalavantTests -only-testing:GalavantUITests/SettingsUITests -only-testing:GalavantUITests/TripHandoffUITests; scripts/check-drift.sh; xcodebuild build-for-testing -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO; swift test --package-path GalavantMCP; swift test --package-path GalavantLibrary; swiftlint lint --strict; xcodebuild test -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile -only-testing:GalavantTests. Failed: none.
+
 ## 2026-12-22 — Device passes marked, and one overlap folded (plan PR `plan/gates-to-tests`)
 
 - **Result:** Every owed gate now carries `(risk)` or `(feel)`. `sync-check-says-why` is folded into **Sync failure
