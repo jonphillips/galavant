@@ -1,20 +1,11 @@
 import XCTest
 
-final class PoolMapUITests: XCTestCase {
+final class PoolMapUITests: GalavantUITestCase {
   @MainActor
   func testToggleToMapShowsMapView() {
-    let app = XCUIApplication()
-    app.launch()
+    let app = launchApp(store: store)
 
-    // Handle first-run name capture if it appears (state persists across runs).
-    let nameField = app.textFields["Your name"]
-    if nameField.waitForExistence(timeout: 3) {
-      nameField.tap()
-      nameField.typeText("Jon")
-      app.buttons["Continue"].tap()
-    }
-
-    XCTAssert(app.buttons["Add Idea"].waitForExistence(timeout: 5))
+    namePlanner(in: app)
 
     // Flip the list/map segmented control to map.
     app.segmentedControls.buttons.element(boundBy: 1).tap()

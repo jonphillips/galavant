@@ -1,0 +1,28 @@
+#if DEBUG
+  import Foundation
+  import Sharing
+
+  enum UITestLaunch {
+    static var isActive: Bool { CommandLine.arguments.contains("-GalavantUITest") }
+
+    static var storeURL: URL {
+      guard let name = ProcessInfo.processInfo.environment["GALAVANT_UITEST_STORE"],
+        let id = UUID(uuidString: name)
+      else { fatalError("GALAVANT_UITEST_STORE must be a UUID") }
+      return FileManager.default.temporaryDirectory.appending(path: "GalavantUITest-\(id.uuidString).sqlite")
+    }
+
+    static func clearIdentityForNewStore() {
+      guard !FileManager.default.fileExists(atPath: storeURL.path(percentEncoded: false)) else { return }
+      @Shared(.appStorage("currentPlannerID")) var planner = ""
+      $planner.withLock { $0 = "" }
+    }
+
+    static var screen: AppScreen? {
+      guard isActive, let index = CommandLine.arguments.firstIndex(of: "-GalavantUITestScreen"),
+        CommandLine.arguments.indices.contains(index + 1)
+      else { return nil }
+      return AppScreen(rawValue: CommandLine.arguments[index + 1])
+    }
+  }
+#endif

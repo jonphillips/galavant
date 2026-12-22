@@ -18,7 +18,16 @@ struct GalavantApp: App {
       try gate.performExpiringBootstrap {
         try prepareDependencies {
           $0.syncStartGate = gate
-          try $0.bootstrapDatabase()
+          #if DEBUG
+            if UITestLaunch.isActive {
+              UITestLaunch.clearIdentityForNewStore()
+              try $0.bootstrapDatabase(path: UITestLaunch.storeURL.path(percentEncoded: false), syncMode: .disabled)
+            } else {
+              try $0.bootstrapDatabase()
+            }
+          #else
+            try $0.bootstrapDatabase()
+          #endif
         }
       }
     } catch {

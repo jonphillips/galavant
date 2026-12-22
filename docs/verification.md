@@ -30,7 +30,7 @@ Use `scripts/verify --list` to see the commands without running them.
 
 App tests run headless on the iPhone simulator. Check the “Test run with N tests” line, not just the
 exit code: see the XcodeGen trap below. A brief that changes a screen pins a UI test in that screen's
-UI-test class. These automated test runs are allowed under compile-only: they are not a simulator
+UI-test class. Every UI test launches through `GalavantUITestCase` with its own store. These automated test runs are allowed under compile-only: they are not a simulator
 walkthrough. If a sandbox refuses the simulator, request escalation; a skipped required run is not green.
 
 ## XcodeGen: the project is generated and never committed

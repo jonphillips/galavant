@@ -1,10 +1,9 @@
 import XCTest
 
-final class PoolFlowUITests: XCTestCase {
+final class PoolFlowUITests: GalavantUITestCase {
   @MainActor
   func testFirstRunThenCaptureIdea() {
-    let app = XCUIApplication()
-    app.launch()
+    let app = launchApp(store: store)
 
     // First-run planner capture.
     let nameField = app.textFields["Your name"]

@@ -34,16 +34,20 @@ check --list
 rm GalavantLibrary/Sources/file.swift
 echo test > GalavantUITests/PoolMapUITests.swift
 git add GalavantUITests/PoolMapUITests.swift
-echo test > GalavantUITests/ShareSeedTests.swift
-expected=$'scripts/check-drift.sh\nscripts/app-tests PoolMapUITests ShareSeedTests'
+echo test > GalavantUITests/PoolFlowUITests.swift
+expected=$'scripts/check-drift.sh\nscripts/app-tests PoolFlowUITests PoolMapUITests'
 check --list
+echo helper > GalavantUITests/GalavantUITestCase.swift
+expected=$'scripts/check-drift.sh\nscripts/app-tests --all'
+check --list
+rm GalavantUITests/GalavantUITestCase.swift
 echo project > project.yml
 expected=$'scripts/check-drift.sh\nscripts/app-tests --all'
 check --list
 check --full --list
 rm project.yml
 git reset -q
-rm GalavantUITests/PoolMapUITests.swift GalavantUITests/ShareSeedTests.swift
+rm GalavantUITests/PoolMapUITests.swift GalavantUITests/PoolFlowUITests.swift
 expected='scripts/check-drift.sh'
 check --list
 expected=$'scripts/check-drift.sh\nscripts/app-tests --all'

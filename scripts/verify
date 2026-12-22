@@ -19,7 +19,7 @@ else
   base="${base:-$(git merge-base HEAD origin/main)}"
   changed="$( { git -c core.quotepath=false diff --no-renames --name-only "$base"; git -c core.quotepath=false ls-files --others --exclude-standard; } | LC_ALL=C sort -u)"
   if printf '%s\n' "$changed" | grep -Eq '^(Galavant/|GalavantShare/|GalavantTests/|GalavantUITests/|GalavantLibrary/Sources/|project\.yml$)'; then
-    if printf '%s\n' "$changed" | grep -q '^project\.yml$'; then
+    if printf '%s\n' "$changed" | grep -Eq '^project\.yml$|^GalavantUITests/GalavantUITestCase\.swift$'; then
       commands+=("scripts/app-tests --all")
     else
       classes="$(while IFS= read -r path; do
