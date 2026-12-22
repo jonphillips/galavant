@@ -7,7 +7,7 @@ only app code is one DEBUG launch hook that gives each UI test its own store (D5
 
 **Implements:** jon-platform [`docs/efforts/archive/verify-in-tiers.md`](https://github.com/jonphillips/jon-platform/blob/main/docs/efforts/archive/verify-in-tiers.md)
 D1 and D5, and jon-platform `docs/ios/drift-control.md` § An app's `scripts/verify`. Branch `effort/verify-in-tiers`.
-One PR. Queued after [shared-package-adoption](archive/shared-package-adoption.md).
+One PR. Queued after [shared-package-adoption](shared-package-adoption.md).
 **Model:** Bright Lights' `scripts/verify`, `scripts/app-tests` and `scripts/tests/verify.sh`, which already follow
 the contract. Copy their shape; the paths and classes below are Galavant's.
 

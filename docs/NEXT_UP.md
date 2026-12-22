@@ -1,6 +1,5 @@
-# Next Up — Verify in tiers: `scripts/verify` runs what the slice touched
+# Next Up — nothing dispatched
 
-**Slices:** effort `verify-in-tiers`
-**Briefs:** [docs/efforts/verify-in-tiers.md](efforts/verify-in-tiers.md)
-**Done when:** per the brief
+Nothing dispatched.
+
 **Owed:** see [device-passes.md](device-passes.md)

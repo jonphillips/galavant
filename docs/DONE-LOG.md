@@ -3,6 +3,11 @@
 History, newest first. The PR that completes a dispatch adds its entry naming its branch
 (jon-platform ADR-0005 D5). No dispatch reads this file.
 
+## 2026-12-21 — Verify in tiers: scripts/verify runs what the slice touched (`effort/verify-in-tiers`)
+
+- **Result:** Adds scripts/verify and scripts/app-tests for slice and full verification, and gives each simulator UI test its own temporary store and defaults suite, kept off the chat folder.
+- **Verification:** No checks recorded against this code. Closed out from a Linux session with no Xcode or simulator. Not run on the final code: scripts/check-drift.sh, scripts/app-tests --all, scripts/verify, scripts/verify --full. scripts/tests/verify.sh passed on Linux bash 5.2 only. The last Swift commit, 13afa36, has not been built.
+
 ## 2026-12-21 — Adopt MapPlacesKit for place search (`effort/shared-package-adoption-s2`)
 
 - **Result:** Search and map feature resolution use MapPlacesKit, with Galavant mappings preserving place and region facts. Location shares retain their existing readers as the architect directed.
