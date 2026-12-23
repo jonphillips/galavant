@@ -13,6 +13,9 @@ parked. That adds `ideas.bookingWindow`, a second Production deploy, in the new 
 *Amended 2026-12-13 (D11, Jon's call): the reminder is a Calendar event you add, not a local notification. D3 is
 superseded; [`booking-calendar-reminder`](../efforts/archive/booking-calendar-reminder.md) builds it and removes S2. No schema
 change.*
+*Amended 2026-12-22 (D12–D14): an opening remembers which meal date it was set for, a moved meal flags it, and the stop's
+card can act on it. That adds `tripIdeas.bookingOpensForDate`, a third Production deploy, in
+[`booking-date-follows-the-meal`](../efforts/booking-date-follows-the-meal.md).*
 
 Summary: A trip stop gets a nullable **booking opens** moment. The To Book sheet sorts to-book rows into *open now*,
 *opens later* and *needs an opening date*, and the trip header shows how many restaurants need a date. Jon's iPhone
@@ -310,6 +313,36 @@ that day, so even with the switch on the chain could break quietly.
   delete the old one. That's the price of not writing on its own.
 - **D3's local notifications are removed:** the switch, the scheduler, the notification tap route and
   `BookingReminderPlan`. No schema touched them.
+
+## Amendment — 2026-12-22: the date follows the meal
+
+Jon moved Sweet Basil from Feb 9 to Feb 7. The stored opening stayed at Jan 10, two days late, and nothing said so. D1
+put the date on the stop because it depends on the meal's date, but didn't say what happens when that date changes.
+
+### D12 — An opening remembers the meal date it was set for
+
+**`TripIdea.bookingOpensForDate: String?`** is a new nullable synced column, a yyyy-MM-dd date written in the same update
+as `bookingOpensAt`. When it differs from the stop's current date, the opening needs checking.
+
+- **It's derived when read, not caught when moving.** A stop changes date by a drag, Move to Day, a day move, a slot
+  swap, Calendar reconciliation, a new trip start date, or the other phone. Comparing dates covers them all.
+- **Why a column.** Comparing the opening with Chat's rule needs none, but it would flag a date you deliberately set
+  differently forever, and it can't notice a move when there's no rule.
+- A row from before the column is checked against the rule, when there is one.
+
+### D13 — A moved meal flags the date, and a tap settles it
+
+With a rule, the app shows the old and new openings with **Update** and **Keep**. Without one, it says which date the
+opening was set for, with **Change date** and **Keep**. It never changes the date by itself: D9 holds, and a hand-set
+date may be right. Flagged stops lead the To Book sheet and count in the trip toolbar, and their itinerary ticket turns
+orange, which amends D2's "glyph is unchanged". Galavant still doesn't follow the Calendar event (D11), so the flag says
+to replace it.
+
+### D14 — The stop's card can act on its booking
+
+The card is where the booking advice is read, so it gets a Booking section with the same actions as the To Book row,
+Add to Calendar included. Chat's Visit note is never rewritten. When it names a trip date that isn't the stop's, a
+caption says so.
 
 ## Open questions (answered in S4, on the mini, if the scout resumes)
 
