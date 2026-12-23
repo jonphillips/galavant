@@ -14,7 +14,7 @@ folder listing and `DONE-LOG.md` cover it. A parked brief also gets a candidate 
 
 | Brief | Implements | Status |
 | --- | --- | --- |
-| [booking-date-follows-the-meal.md](booking-date-follows-the-meal.md) | ADR-0056 D12–D14 | Ready |
+| [booking-date-follows-the-meal.md](booking-date-follows-the-meal.md) | ADR-0056 D12–D15 | Ready |
 
 **Authoring a brief:** add its entry here in the same change (index at creation), give it a
 `Status:` + one-line `Summary:` header, and link the ADR it implements. See `docs/README.md`

@@ -13,8 +13,8 @@ parked. That adds `ideas.bookingWindow`, a second Production deploy, in the new 
 *Amended 2026-12-13 (D11, Jon's call): the reminder is a Calendar event you add, not a local notification. D3 is
 superseded; [`booking-calendar-reminder`](../efforts/archive/booking-calendar-reminder.md) builds it and removes S2. No schema
 change.*
-*Amended 2026-12-22 (D12–D14): an opening remembers which meal date it was set for, a moved meal flags it, and the stop's
-card can act on it. That adds `tripIdeas.bookingOpensForDate`, a third Production deploy, in
+*Amended 2026-12-22 (D12–D15): an opening remembers which meal date it was set for, a moved meal flags it, the stop's
+card can act on it, and a rule in Chat's Visit note is offered as a suggestion. That adds `tripIdeas.bookingOpensForDate`, a third Production deploy, in
 [`booking-date-follows-the-meal`](../efforts/booking-date-follows-the-meal.md).*
 
 Summary: A trip stop gets a nullable **booking opens** moment. The To Book sheet sorts to-book rows into *open now*,
@@ -343,6 +343,17 @@ to replace it.
 The card is where the booking advice is read, so it gets a Booking section with the same actions as the To Book row,
 Add to Calendar included. Chat's Visit note is never rewritten. When it names a trip date that isn't the stop's, a
 caption says so.
+
+### D15 — A rule in the Visit note is a suggestion too
+
+Mountain Standard's note said "30-day reservation release at 9 AM Mountain Time" while the app asked for a date as if it
+knew nothing. D9 showed the note beside the date; now code reads it too.
+
+- **A parser, not a model.** It takes the plain forms ("30-day", "30 days ahead", a clock time, a US zone name) and gives
+  up when unsure. Code still computes the date.
+- **It's weaker than Chat's structured rule,** which wins when there is one. The suggestion quotes the words it read, so
+  you can judge them before tapping **Use**.
+- **It's read each time, never stored** on the pool idea: D8's `bookingWindow` keeps its source and quote.
 
 ## Open questions (answered in S4, on the mini, if the scout resumes)
 
