@@ -15,7 +15,7 @@ superseded; [`booking-calendar-reminder`](../efforts/archive/booking-calendar-re
 change.*
 *Amended 2026-12-22 (D12–D15): an opening remembers which meal date it was set for, a moved meal flags it, the stop's
 card can act on it, and a rule in Chat's Visit note is offered as a suggestion. That adds `tripIdeas.bookingOpensForDate`, a third Production deploy, in
-[`booking-date-follows-the-meal`](../efforts/booking-date-follows-the-meal.md).*
+[`booking-date-follows-the-meal`](../efforts/archive/booking-date-follows-the-meal.md).*
 
 Summary: A trip stop gets a nullable **booking opens** moment. The To Book sheet sorts to-book rows into *open now*,
 *opens later* and *needs an opening date*, and the trip header shows how many restaurants need a date. Jon's iPhone

@@ -2,7 +2,7 @@
 
 **Status:** Ready · **Summary:** Moving a dinner to another day flags its booking date and offers the new one in a tap, the stop's card gets a Booking section you can act on, a booking rule that Chat wrote only in its Visit note is offered as a date, and suggested openings no longer land a day off. Adds one synced column, `tripIdeas.bookingOpensForDate`, so it owes a Production schema deploy.
 
-**Implements:** [ADR-0056 D12–D15](../decisions/0056-booking-opens.md). Read those and D9, D11 first.
+**Implements:** [ADR-0056 D12–D15](../../decisions/0056-booking-opens.md). Read those and D9, D11 first.
 
 Origin: Jon, 2026-12-22, on Sweet Basil in Vail. He moved the dinner from Tue, Feb 9 to Sun, Feb 7. The To Book row then
 read "Day 2 · Sun, Feb 7 / Opens Jan 10 at 9:00 AM MST", and Add to Calendar would have put the reminder two days late
