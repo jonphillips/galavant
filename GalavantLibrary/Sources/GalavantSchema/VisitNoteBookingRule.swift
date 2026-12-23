@@ -44,7 +44,7 @@ public struct VisitNoteBookingRule: Equatable, Sendable {
     for raw in clauses {
       let clause = raw.replacingOccurrences(of: "∎", with: ".").trimmingCharacters(in: .whitespacesAndNewlines)
       guard clause.matches(#"(?i)\b(reserv\w*|book\w*|table\w*|release\w*)\b"#) else { continue }
-      if clause.matches(#"(?i)\b\d+\s*(?:to|or|[-–])\s*\d+\s*-?\s*(?:days?|months?)\b"#) { return nil }
+      if clause.matches(#"(?i)\b\d+\s*-?\s*(?:days?|months?)?\s*(?:to|or|and|[-–])\s*\d+\s*-?\s*(?:days?|months?)\b"#) { return nil }
       guard !clause.matches(#"(?i)\bcancel\w*\b"#) else { continue }
       let lead = #"(?i)\b(\d+)\s*(?:-\s*(day|month)s?\b|\s+(day|month)s?\s+(?:ahead|in\s+advance|out|before)\b)"#
       guard let regex = try? NSRegularExpression(pattern: lead) else { return nil }

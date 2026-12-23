@@ -104,15 +104,10 @@ struct TripPlanningView: View {
         // they're one tap away; Start Day / Reconcile appear when they apply.
         if bookingRollup.toBookCount > 0 {
           Button { model.destination = .booking } label: {
-            HStack(spacing: 3) {
-              Icon.bookingToBook.label(bookingPillLabel(bookingRollup))
-              let count = bookingRollup.toCheck.count + bookingRollup.needsDate.count
-              if count > 0 { Text("\(count)").font(.caption.bold()) }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(bookingPillLabel(bookingRollup))
+            Icon.bookingToBook.label(bookingPillLabel(bookingRollup))
           }
           .buttonStyle(.bordered)
+          .badge(bookingRollup.toCheck.count + bookingRollup.needsDateCount)
         } else if !bookingRollup.booked.isEmpty || !bookingRollup.decide.isEmpty {
           Button { model.destination = .booking } label: {
             Icon.bookingBooked.label("Bookings")
@@ -187,9 +182,13 @@ struct TripPlanningView: View {
   }
 
   private func bookingPillLabel(_ rollup: TripBookingRollup) -> LocalizedStringKey {
-    if !rollup.toCheck.isEmpty { return "\(rollup.toBookCount) to book · \(rollup.toCheck.count) to check · \(rollup.needsDateCount) need a date" }
-    if rollup.needsDateCount == 0 { return "\(rollup.toBookCount) to book" }
-    return "\(rollup.toBookCount) to book · \(rollup.needsDateCount) need a date"
+    switch (rollup.toCheck.count, rollup.needsDateCount) {
+    case (0, 0): "\(rollup.toBookCount) to book"
+    case (0, let needsDate): "\(rollup.toBookCount) to book · \(needsDate) need a date"
+    case (let toCheck, 0): "\(rollup.toBookCount) to book · \(toCheck) to check"
+    case let (toCheck, needsDate):
+      "\(rollup.toBookCount) to book · \(toCheck) to check · \(needsDate) need a date"
+    }
   }
 
   /// Nudge the iPhone sheet up from its peek when a selection surfaces the

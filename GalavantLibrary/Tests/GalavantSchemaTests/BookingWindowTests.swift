@@ -67,8 +67,8 @@ import Testing
       sourceURL: "https://example.com", quote: "Thirty days", foundAt: Date(timeIntervalSince1970: 1))
     let mealDate = LocalDate(year: 2027, month: 6, day: 30)
     let suggestion = try #require(BookingSuggestion.make(
-      status: .toBook, kind: .food, hasOpeningDate: false, mealDate: mealDate,
-      mealTime: nil, dayTimeZone: dayZone, window: window, now: Date(timeIntervalSince1970: 0)))
+      status: .toBook, kind: .food, mealDate: mealDate,
+      mealTime: nil, dayTimeZone: dayZone, resolvedRule: .window(window), now: Date(timeIntervalSince1970: 0)))
     let opening = try #require(suggestion.opensAt)
     let parts = Calendar(identifier: .gregorian).dateComponents(in: bookingZone, from: opening)
     #expect(parts.hour == 9)
@@ -78,37 +78,36 @@ import Testing
       rule: .daysAhead(30, releaseTime: LocalTime(hour: 9, minute: 0)), timeZoneID: nil,
       sourceURL: "https://example.com", quote: "Thirty days", foundAt: Date(timeIntervalSince1970: 1))
     let dayZoneSuggestion = try #require(BookingSuggestion.make(
-      status: .toBook, kind: .food, hasOpeningDate: false, mealDate: mealDate,
-      mealTime: nil, dayTimeZone: dayZone, window: dayZoneWindow, now: Date(timeIntervalSince1970: 0)))
+      status: .toBook, kind: .food, mealDate: mealDate,
+      mealTime: nil, dayTimeZone: dayZone, resolvedRule: .window(dayZoneWindow), now: Date(timeIntervalSince1970: 0)))
     let dayZoneOpening = try #require(dayZoneSuggestion.opensAt)
     let dayZoneParts = Calendar(identifier: .gregorian).dateComponents(in: dayZone, from: dayZoneOpening)
     #expect(dayZoneParts.hour == 9)
     #expect(dayZoneParts.minute == 0)
 
     let ruleOnly = try #require(BookingSuggestion.make(
-      status: .toBook, kind: .food, hasOpeningDate: false, mealDate: nil,
-      mealTime: nil, dayTimeZone: dayZone, window: window, now: Date(timeIntervalSince1970: 0)))
+      status: .toBook, kind: .food, mealDate: nil,
+      mealTime: nil, dayTimeZone: dayZone, resolvedRule: .window(window), now: Date(timeIntervalSince1970: 0)))
     #expect(ruleOnly.opensAt == nil)
     #expect(ruleOnly.rule == window.rule)
   }
 
-  @Test func suggestionRequiresAnUnscheduledFoodIdeaMarkedToBook() throws {
+  @Test func suggestionRequiresAFoodIdeaMarkedToBook() throws {
     let zone = try #require(TimeZone(identifier: "UTC"))
     let window = BookingWindow(
       rule: .anyTime, timeZoneID: nil, sourceURL: "https://example.com", quote: "Any time",
       foundAt: Date(timeIntervalSince1970: 1))
-    let args: [(BookingStatus?, IdeaKind?, Bool)] = [
-      (.booked, .food, false), (.notNeeded, .food, false), (nil, .food, false),
-      (.toBook, .activity, false), (.toBook, .stay, false), (.toBook, .food, true),
+    let args: [(BookingStatus?, IdeaKind?)] = [
+      (.booked, .food), (.notNeeded, .food), (nil, .food), (.toBook, .activity), (.toBook, .stay),
     ]
-    for (status, kind, hasOpeningDate) in args {
+    for (status, kind) in args {
       #expect(BookingSuggestion.make(
-        status: status, kind: kind, hasOpeningDate: hasOpeningDate, mealDate: nil,
-        mealTime: nil, dayTimeZone: zone, window: window, now: Date(timeIntervalSince1970: 0)) == nil)
+        status: status, kind: kind, mealDate: nil,
+        mealTime: nil, dayTimeZone: zone, resolvedRule: .window(window), now: Date(timeIntervalSince1970: 0)) == nil)
     }
     #expect(BookingSuggestion.make(
-      status: .toBook, kind: .food, hasOpeningDate: false, mealDate: nil,
-      mealTime: nil, dayTimeZone: zone, window: nil, now: Date(timeIntervalSince1970: 0)) == nil)
+      status: .toBook, kind: .food, mealDate: nil,
+      mealTime: nil, dayTimeZone: zone, resolvedRule: nil, now: Date(timeIntervalSince1970: 0)) == nil)
   }
 
   @Test func movedNonFoodStopCanOfferItsExistingRule() throws {

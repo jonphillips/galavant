@@ -105,7 +105,8 @@ struct IdeaDetailView: View {
     .sheet(item: $bookingDestination) { destination in
       if let bookingModel {
         switch destination {
-        case let .editor(draft): StopEditorSheet(model: bookingModel, draft: draft)
+        case let .editor(draft):
+          StopEditorSheet(model: bookingModel, draft: draft, offersAlternatives: false)
         case let .calendar(reminder):
           BookingCalendarEventEditor(reminder: reminder, selectedCalendarID: bookingModel.selectedBookingCalendarID) {
             bookingDestination = nil

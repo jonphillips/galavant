@@ -24,6 +24,11 @@ final class TripBookingUITests: GalavantUITestCase {
     toggle.switches.firstMatch.tap()
     XCTAssertEqual(toggle.value as? String, "1", app.debugDescription)
     XCTAssertTrue(app.buttons["Already open"].waitForExistence(timeout: 5), app.debugDescription)
+    // The card's host can't present the alternatives sheets, so this editor doesn't offer them.
+    let sharedIdea = app.staticTexts["Edit Shared Idea"].firstMatch
+    for _ in 0..<4 where !sharedIdea.isHittable { app.swipeUp() }
+    XCTAssertTrue(sharedIdea.isHittable, app.debugDescription)
+    XCTAssertFalse(app.staticTexts["Add Alternative"].exists)
     app.buttons["Save"].tap()
     XCTAssertTrue(app.buttons["Add to Calendar"].waitForExistence(timeout: 10), app.debugDescription)
   }

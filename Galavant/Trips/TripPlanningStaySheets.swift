@@ -6,12 +6,16 @@ import SwiftUI
 /// behind the explicit link so this sheet cannot accidentally edit cross-trip data.
 struct StopEditorSheet: View {
   let model: TripPlanningModel
+  /// Off when the stop's card presents the editor: the alternatives sheets belong to the
+  /// card's own host, which can't present them while the card is up.
+  let offersAlternatives: Bool
   @State private var draft: StopEditorDraft
   @State private var editingIdea: Idea?
   @Environment(\.dismiss) private var dismiss
 
-  init(model: TripPlanningModel, draft: StopEditorDraft) {
+  init(model: TripPlanningModel, draft: StopEditorDraft, offersAlternatives: Bool = true) {
     self.model = model
+    self.offersAlternatives = offersAlternatives
     _draft = State(initialValue: draft)
   }
 
@@ -29,12 +33,14 @@ struct StopEditorSheet: View {
         } footer: {
           if let footer = draft.booking.footer { Text(footer) }
         }
-        Section {
-          AlternativeAddMenu(model: model, targetStopID: draft.stopID)
-        } header: {
-          Text("Alternatives")
-        } footer: {
-          Text("Add another option to this itinerary slot.")
+        if offersAlternatives {
+          Section {
+            AlternativeAddMenu(model: model, targetStopID: draft.stopID)
+          } header: {
+            Text("Alternatives")
+          } footer: {
+            Text("Add another option to this itinerary slot.")
+          }
         }
         if let idea = draft.idea {
           Section {
@@ -83,15 +89,14 @@ struct BookingFields: View {
       Toggle("Booking opens", isOn: $draft.hasOpeningDate)
       if let rule = draft.suggestionRule {
         VStack(alignment: .leading, spacing: 6) {
-          let zone = draft.openingTimeZone
           if case let .note(note) = draft.resolvedRule {
             Text("Chat’s note: “\(note.clause)”")
               .font(.subheadline).foregroundStyle(.secondary)
           }
-          Text("\(BookingOpeningFormat.ruleString(rule, timeZone: zone))")
+          Text(BookingOpeningFormat.ruleString(rule, timeZone: draft.openingTimeZone))
             .font(.subheadline).foregroundStyle(.secondary)
           if let opening = draft.suggestedOpening {
-            Text("Opens \(BookingOpeningFormat.string(moment: opening, timeZone: zone, deviceTimeZone: .current))")
+            Text("Opens \(BookingOpeningFormat.string(moment: opening, timeZone: draft.openingTimeZone, deviceTimeZone: .current))")
               .font(.subheadline)
             Button("Use") { draft.useSuggestedOpening() }.buttonStyle(.bordered)
           }

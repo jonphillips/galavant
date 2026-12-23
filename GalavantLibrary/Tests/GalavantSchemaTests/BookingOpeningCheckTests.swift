@@ -62,6 +62,8 @@ import Testing
     denver.timeZone = zone
     #expect(opening == denver.date(from: DateComponents(year: 2027, month: 1, day: 10, hour: 9)))
     #expect(VisitNoteBookingRule.parse("Reservations 30 to 60 days ahead") == nil)
+    #expect(VisitNoteBookingRule.parse("Reservations open between 30 and 60 days ahead") == nil)
+    #expect(VisitNoteBookingRule.parse("Reservations open 30 days to 60 days ahead") == nil)
     #expect(VisitNoteBookingRule.parse("30–60-day reservation release window at 9 AM MT") == nil)
     #expect(VisitNoteBookingRule.parse("Reservation release 30 to 60 days ahead. Book 30 days ahead.") == nil)
     #expect(VisitNoteBookingRule.parse("Lunch starts at 11 AM, but reservations open 30 days ahead at 9 AM MT") == nil)

@@ -75,7 +75,7 @@ struct BookingOpeningActions: View {
 
   private func bookingButtons(includeCalendar: Bool) -> some View {
     HStack {
-      if let url = bookingURL { Button("Book") { openURL(url) } }
+      if let url = bookingURL { Button("Book") { openURL(url) }.buttonStyle(.bordered) }
       Button("Mark booked") { model.setBookingStatus(.booked, for: item.row) }.buttonStyle(.borderedProminent)
       if includeCalendar { Button("Add to Calendar", action: addCalendar).buttonStyle(.bordered) }
     }

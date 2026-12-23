@@ -91,6 +91,8 @@ extension TripPlanningModel {
   }
 
   func bookingCheck(for stop: ResolvedStop, now: Date) -> BookingOpeningCheck {
+    // Every itinerary row asks on each render, so only a stop with an opening parses its note.
+    guard stop.entry.bookingOpensAt != nil else { return .current }
     let day = stop.entry.dayNumber
     let mealTime: LocalTime? = {
       guard case let .timed(_, start, _) = stop.entry.schedule else { return nil }
