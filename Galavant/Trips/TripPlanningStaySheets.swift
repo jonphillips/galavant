@@ -6,12 +6,16 @@ import SwiftUI
 /// behind the explicit link so this sheet cannot accidentally edit cross-trip data.
 struct StopEditorSheet: View {
   let model: TripPlanningModel
+  /// Off when the stop's card presents the editor: the alternatives sheets belong to the
+  /// card's own host, which can't present them while the card is up.
+  let offersAlternatives: Bool
   @State private var draft: StopEditorDraft
   @State private var editingIdea: Idea?
   @Environment(\.dismiss) private var dismiss
 
-  init(model: TripPlanningModel, draft: StopEditorDraft) {
+  init(model: TripPlanningModel, draft: StopEditorDraft, offersAlternatives: Bool = true) {
     self.model = model
+    self.offersAlternatives = offersAlternatives
     _draft = State(initialValue: draft)
   }
 
@@ -29,12 +33,14 @@ struct StopEditorSheet: View {
         } footer: {
           if let footer = draft.booking.footer { Text(footer) }
         }
-        Section {
-          AlternativeAddMenu(model: model, targetStopID: draft.stopID)
-        } header: {
-          Text("Alternatives")
-        } footer: {
-          Text("Add another option to this itinerary slot.")
+        if offersAlternatives {
+          Section {
+            AlternativeAddMenu(model: model, targetStopID: draft.stopID)
+          } header: {
+            Text("Alternatives")
+          } footer: {
+            Text("Add another option to this itinerary slot.")
+          }
         }
         if let idea = draft.idea {
           Section {
@@ -55,7 +61,7 @@ struct StopEditorSheet: View {
           Button("Cancel") { dismiss() }
         }
         ToolbarItem(placement: .confirmationAction) {
-          Button("Save") { model.saveStop(draft) }
+          Button("Save") { model.saveStop(draft); dismiss() }
         }
       }
     }
@@ -81,13 +87,16 @@ struct BookingFields: View {
 
     if booking.status == .toBook, draft.tracksOpening {
       Toggle("Booking opens", isOn: $draft.hasOpeningDate)
-      if !draft.hasOpeningDate, let rule = draft.suggestionRule {
+      if let rule = draft.suggestionRule {
         VStack(alignment: .leading, spacing: 6) {
-          let zone = draft.bookingWindow?.timeZoneID.flatMap(TimeZone.init(identifier:)) ?? draft.openingTimeZone
-          Text("Chat: \(BookingOpeningFormat.ruleString(rule, timeZone: zone))")
+          if case let .note(note) = draft.resolvedRule {
+            Text("Chat’s note: “\(note.clause)”")
+              .font(.subheadline).foregroundStyle(.secondary)
+          }
+          Text(BookingOpeningFormat.ruleString(rule, timeZone: draft.openingTimeZone))
             .font(.subheadline).foregroundStyle(.secondary)
           if let opening = draft.suggestedOpening {
-            Text("Opens \(BookingOpeningFormat.string(moment: opening, timeZone: zone, deviceTimeZone: .current))")
+            Text("Opens \(BookingOpeningFormat.string(moment: opening, timeZone: draft.openingTimeZone, deviceTimeZone: .current))")
               .font(.subheadline)
             Button("Use") { draft.useSuggestedOpening() }.buttonStyle(.bordered)
           }
@@ -104,8 +113,12 @@ struct BookingFields: View {
         }
         Button("Already open") { draft.alreadyOpenButtonTapped() }
       }
-      if draft.bookingWindow == nil, let note = draft.visitNote, !note.isEmpty {
-        DisclosureGroup("Visit note") { Text(note).font(.subheadline).foregroundStyle(.secondary) }
+    }
+
+    if let note = draft.visitNote, !note.isEmpty {
+      DisclosureGroup("Visit note") {
+        Text(note).font(.subheadline).foregroundStyle(.secondary)
+        if let caption = draft.visitDateCaption { Text(caption).font(.caption).foregroundStyle(.secondary) }
       }
     }
 

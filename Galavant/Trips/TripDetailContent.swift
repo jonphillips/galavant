@@ -133,7 +133,9 @@ struct TripDetailContent: View {
     return IdeaDetailView(
       ideaID: idea.id,
       stopContext: model.stopContext(for: idea),
-      tripRationale: model.rationaleForDetail())
+      tripRationale: model.rationaleForDetail(),
+      bookingModel: model,
+      bookingStopID: model.detailStop(for: idea)?.id)
       .safeAreaInset(edge: .bottom, spacing: 0) {
         if let actionTitle {
           Button(actionTitle) { model.addRouteIdeaDetailToDay(idea) }

@@ -60,4 +60,10 @@ enum GalavantDatabaseMigrationRegistrationsC {
       try #sql(#"ALTER TABLE "ideas" ADD COLUMN "bookingWindow" TEXT"#).execute(db)
     }
   }
+  static func register7(into migrator: inout DatabaseMigrator) {
+    migrator.registerMigration("Add bookingOpensForDate to tripIdeas (ADR-0056 D12)") { db in
+      try #sql("ALTER TABLE tripIdeas ADD COLUMN bookingOpensForDate TEXT").execute(db)
+    }
+  }
+
 }

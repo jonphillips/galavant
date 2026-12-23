@@ -64,7 +64,7 @@ struct TripPlanningView: View {
     // `plan` is reconstructed by the model. Build the booking projection once at
     // the planning boundary, then pass its resolved values to every display surface.
     let plan = model.plan
-    let bookingRollup = TripBookingRollup(plan: plan, currentDay: model.liveDay)
+    let bookingRollup = TripBookingRollup(plan: plan, currentDay: model.liveDay, checks: model.bookingChecks(now: model.date()))
     let bookingByRow = Dictionary(
       bookingRollup.items.map { ($0.row, $0.booking) },
       uniquingKeysWith: { first, _ in first })
@@ -107,6 +107,7 @@ struct TripPlanningView: View {
             Icon.bookingToBook.label(bookingPillLabel(bookingRollup))
           }
           .buttonStyle(.bordered)
+          .badge(bookingRollup.toCheck.count + bookingRollup.needsDateCount)
         } else if !bookingRollup.booked.isEmpty || !bookingRollup.decide.isEmpty {
           Button { model.destination = .booking } label: {
             Icon.bookingBooked.label("Bookings")
@@ -181,8 +182,13 @@ struct TripPlanningView: View {
   }
 
   private func bookingPillLabel(_ rollup: TripBookingRollup) -> LocalizedStringKey {
-    if rollup.needsDateCount == 0 { return "\(rollup.toBookCount) to book" }
-    return "\(rollup.toBookCount) to book · \(rollup.needsDateCount) need a date"
+    switch (rollup.toCheck.count, rollup.needsDateCount) {
+    case (0, 0): "\(rollup.toBookCount) to book"
+    case (0, let needsDate): "\(rollup.toBookCount) to book · \(needsDate) need a date"
+    case (let toCheck, 0): "\(rollup.toBookCount) to book · \(toCheck) to check"
+    case let (toCheck, needsDate):
+      "\(rollup.toBookCount) to book · \(toCheck) to check · \(needsDate) need a date"
+    }
   }
 
   /// Nudge the iPhone sheet up from its peek when a selection surfaces the

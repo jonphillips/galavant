@@ -144,12 +144,12 @@ public struct BookingSuggestion: Equatable, Sendable {
   public var rule: BookingWindowRule
 
   public static func make(
-    status: BookingStatus?, kind: IdeaKind?, hasOpeningDate: Bool, mealDate: LocalDate?, mealTime: LocalTime?,
-    dayTimeZone: TimeZone, window: BookingWindow?, now: Date
+    status: BookingStatus?, kind: IdeaKind?, mealDate: LocalDate?, mealTime: LocalTime?,
+    dayTimeZone: TimeZone, resolvedRule: ResolvedBookingRule?, now: Date, allowNonFood: Bool = false
   ) -> BookingSuggestion? {
-    guard status == .toBook, kind == .food, !hasOpeningDate, let window else { return nil }
-    let zone = window.timeZoneID.flatMap(TimeZone.init(identifier:)) ?? dayTimeZone
-    let opening = mealDate.flatMap { window.rule.opening(forMealOn: $0, mealTime: mealTime, in: zone, now: now) }
-    return BookingSuggestion(opensAt: opening, rule: window.rule)
+    guard status == .toBook, kind == .food || allowNonFood, let resolvedRule else { return nil }
+    let zone = resolvedRule.timeZoneID.flatMap(TimeZone.init(identifier:)) ?? dayTimeZone
+    let opening = mealDate.flatMap { resolvedRule.rule.opening(forMealOn: $0, mealTime: mealTime, in: zone, now: now) }
+    return BookingSuggestion(opensAt: opening, rule: resolvedRule.rule)
   }
 }

@@ -118,7 +118,6 @@ struct AddIdeasSheet: View {
 /// is open; it never resolves booking status itself.
 struct ToBookSheet: View {
   @Environment(\.dismiss) private var dismiss
-  @Environment(\.openURL) private var openURL
   let model: TripPlanningModel
   let plan: TripPlan
   let currentDay: Int?
@@ -128,7 +127,7 @@ struct ToBookSheet: View {
     @Bindable var model = model
     NavigationStack {
       TimelineView(.everyMinute) { context in
-        let rollup = TripBookingRollup(plan: plan, currentDay: currentDay, now: context.date)
+        let rollup = TripBookingRollup(plan: plan, currentDay: currentDay, now: context.date, checks: model.bookingChecks(now: context.date))
         bookingList(rollup, now: context.date)
       }
       .navigationTitle("To Book")
@@ -152,10 +151,15 @@ struct ToBookSheet: View {
 
   private func bookingList(_ rollup: TripBookingRollup, now: Date) -> some View {
     List {
+      if !rollup.toCheck.isEmpty {
+        Section("Check the date") {
+          ForEach(rollup.toCheck, id: \.row) { item in openingRow(item, now: now) }
+        }
+      }
       if !rollup.openNow.isEmpty {
         Section("Open now") {
           ForEach(rollup.openNow, id: \.row) { item in
-            toBookRow(item)
+            openingRow(item, now: now)
           }
         }
       }
@@ -163,7 +167,7 @@ struct ToBookSheet: View {
       if !rollup.opensLater.isEmpty {
         Section("Opens later") {
           ForEach(rollup.opensLater, id: \.row) { item in
-            opensLaterRow(item)
+            openingRow(item, now: now)
           }
         }
       }
@@ -171,7 +175,7 @@ struct ToBookSheet: View {
       if !rollup.needsDate.isEmpty {
         Section("Needs an opening date") {
           ForEach(rollup.needsDate, id: \.row) { item in
-            needsDateRow(item, now: now)
+            openingRow(item, now: now)
           }
         }
       }
@@ -196,19 +200,14 @@ struct ToBookSheet: View {
     }
   }
 
-  private func toBookRow(_ item: TripBookingItem) -> some View {
+  private func openingRow(_ item: TripBookingItem, now: Date) -> some View {
     VStack(alignment: .leading, spacing: 8) {
       itemTitle(item)
-      HStack {
-        if let url = bookingURL(item.bookingURL) {
-          Button("Book") { openURL(url) }
-        }
-        Button("Mark booked") {
-          model.setBookingStatus(.booked, for: item.row)
-        }
-        .buttonStyle(.borderedProminent)
+      BookingOpeningActions(model: model, item: item, now: now) {
+        model.editBookingItem(item)
+      } addCalendar: {
+        model.addBookingCalendarReminder(for: item)
       }
-      .font(.subheadline)
     }
     .padding(.vertical, 2)
   }
@@ -229,60 +228,6 @@ struct ToBookSheet: View {
       .font(.subheadline)
     }
     .padding(.vertical, 2)
-  }
-
-  private func opensLaterRow(_ item: TripBookingItem) -> some View {
-    VStack(alignment: .leading, spacing: 8) {
-      itemTitle(item)
-      if case let .opensLater(moment) = item.opening {
-        let opens = BookingOpeningFormat.string(
-          moment: moment, timeZone: timeZone(for: item), deviceTimeZone: .current)
-        Text("Opens \(opens)")
-          .font(.subheadline)
-          .foregroundStyle(.secondary)
-      }
-      HStack {
-        if let url = bookingURL(item.bookingURL) {
-          Button("Book") { openURL(url) }
-        }
-        Button("Mark booked") { model.setBookingStatus(.booked, for: item.row) }
-          .buttonStyle(.borderedProminent)
-        Button("Add to Calendar") { model.addBookingCalendarReminder(for: item) }
-          .buttonStyle(.bordered)
-      }
-      .font(.subheadline)
-    }
-    .padding(.vertical, 2)
-  }
-
-  private func needsDateRow(_ item: TripBookingItem, now: Date) -> some View {
-    VStack(alignment: .leading, spacing: 8) {
-      itemTitle(item)
-      if let suggestion = model.bookingSuggestion(for: item, now: now), let opensAt = suggestion.opensAt {
-        let zone = bookingWindow(for: item)?.timeZoneID.flatMap(TimeZone.init(identifier:)) ?? timeZone(for: item)
-        Text("Chat: \(BookingOpeningFormat.ruleString(suggestion.rule, timeZone: zone)) → Opens \(BookingOpeningFormat.string(moment: opensAt, timeZone: zone, deviceTimeZone: .current))")
-          .font(.subheadline).foregroundStyle(.secondary)
-        Button("Use") { model.useBookingSuggestion(for: item, now: now) }
-          .buttonStyle(.borderedProminent)
-      } else {
-        Button("Add date") { model.editBookingItem(item) }
-          .buttonStyle(.bordered)
-      }
-    }
-    .padding(.vertical, 2)
-  }
-
-  private func timeZone(for item: TripBookingItem) -> TimeZone {
-    guard case let .stop(id) = item.row,
-      let stop = model.plan.scheduled.first(where: { $0.id == id }),
-      let day = stop.entry.dayNumber
-    else { return .current }
-    return model.dayTimeZone(forDay: day) ?? .current
-  }
-
-  private func bookingWindow(for item: TripBookingItem) -> BookingWindow? {
-    guard case let .stop(id) = item.row else { return nil }
-    return model.plan.scheduled.first(where: { $0.id == id })?.idea?.bookingWindowValue
   }
 
   private func bookedRow(_ item: TripBookingItem) -> some View {
@@ -321,13 +266,7 @@ struct ToBookSheet: View {
     return "\(day) · \(time)"
   }
 
-  private func bookingURL(_ value: String?) -> URL? {
-    guard let value = value?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else {
-      return nil
-    }
-    let address = URLComponents(string: value)?.scheme == nil ? "https://\(value)" : value
-    return URL(string: address)
-  }
+
 }
 
 struct AlternativeAddMenu: View {

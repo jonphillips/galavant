@@ -10,7 +10,7 @@
   /// skip hand-entering data in dev/UI-test runs. No-op once the pool is seeded.
   enum DemoFixtures {
     static func seedIfRequested() {
-      guard CommandLine.arguments.contains("--seed-demo") else { return }
+      guard CommandLine.arguments.contains("--seed-demo") || CommandLine.arguments.contains("--seed-booking-test") else { return }
       @Dependency(\.defaultDatabase) var database
       @Shared(.appStorage("currentPlannerID")) var currentPlannerIDString = ""
       withErrorReporting {
@@ -18,10 +18,23 @@
           if let existing = try Planner.all.fetchOne(db), try Idea.all.fetchCount(db) > 0 {
             return existing.id
           }
+          if CommandLine.arguments.contains("--seed-booking-test") { return try seedBooking(into: db) }
           return try seed(into: db)
         }
         $currentPlannerIDString.withLock { $0 = me.uuidString }
       }
+    }
+
+    private static func seedBooking(into db: Database) throws -> UUID {
+      let partyID = try TravelParty.ensureDefault(in: db).id
+      let planner = try Planner.create(displayName: "Jon", in: db)
+      let trip = try Trip.create(name: "Booking Test Trip", certainty: .dated(start: Date().addingTimeInterval(90 * 86_400)), lengthInDays: 3, in: db)
+      let idea = Idea(id: UUID(), name: "Booking Test Dinner", kind: .food, travelPartyID: partyID)
+      try Idea.insert { Idea.Draft(idea) }.execute(db)
+      let stop = try TripIdea.pull(ideaID: idea.id, into: trip.id, status: .scheduled, in: db)
+      try TripIdea.schedule(.daypart(1, .dinner), stopID: stop.id, in: db)
+      try TripIdea.setBookingStatus(.toBook, stopID: stop.id, in: db)
+      return planner.id
     }
 
     private static func seed(into db: Database) throws -> UUID {

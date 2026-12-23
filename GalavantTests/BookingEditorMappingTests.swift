@@ -186,12 +186,13 @@ struct BookingEditorMappingTests {
       note: "Window seat",
       booking: BookingFieldsDraft(inferredStatus: .toBook, tracksOpening: true))
     try await database.write { db in
-      try TripIdea.setBookingOpensAt(bookingOpening, stopID: stopID, in: db)
+      try TripIdea.setBookingOpensAt(bookingOpening, mealDate: LocalDate(year: 2030, month: 2, day: 9), stopID: stopID, in: db)
     }
 
     try await model(for: tripID).saveStop(draft)
 
     #expect(try await stop(stopID).bookingOpensAt == bookingOpening)
+    #expect(try await stop(stopID).bookingOpensForDate == "2030-02-09")
   }
 
   @Test
@@ -265,6 +266,93 @@ struct BookingEditorMappingTests {
     #expect(model.dayTimeZoneOverride(forDay: 3) == nil)
   }
 
+  @Test(.dependencies { $0.date = .constant(Date(timeIntervalSince1970: 0)) })
+  @MainActor
+  func movedBookingCanBeUpdatedKeptAndSavedPerStop() async throws {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = .current
+    let start = try #require(calendar.date(from: DateComponents(year: 2030, month: 2, day: 6, hour: 12)))
+    let idea = Idea(id: UUID(), name: "Dinner", kind: .food)
+    let (tripID, firstID, secondID) = try await database.write { db in
+      let trip = try Trip.create(name: "Vail", certainty: .dated(start: start), lengthInDays: 6, in: db)
+      try Idea.insert { Idea.Draft(idea) }.execute(db)
+      let first = TripIdea(id: UUID(), tripID: trip.id, ideaID: idea.id,
+        rationaleVisit: "30-day reservation release at 9 AM Mountain Time", status: .scheduled,
+        dayNumber: 4, dayPart: .dinner, bookingStatus: .toBook)
+      let second = TripIdea(id: UUID(), tripID: trip.id, ideaID: idea.id, status: .scheduled,
+        dayNumber: 5, dayPart: .dinner, bookingStatus: .toBook)
+      try TripIdea.insert { [TripIdea.Draft(first), TripIdea.Draft(second)] }.execute(db)
+      return (trip.id, first.id, second.id)
+    }
+    let model = TripPlanningModel(tripID: tripID)
+    try await model.$trips.load()
+    try await model.$ideas.load()
+    try await model.$allTripIdeas.load()
+    let first = try #require(model.plan.scheduled.first { $0.id == firstID })
+    let suggestion = try #require(model.bookingSuggestion(for: first, now: Date(timeIntervalSince1970: 0)))
+    let rollup = TripBookingRollup(plan: model.plan, currentDay: nil, now: Date(timeIntervalSince1970: 0))
+    let item = try #require(rollup.items.first { $0.row == .stop(firstID) })
+    model.useBookingSuggestion(for: item, now: Date(timeIntervalSince1970: 0))
+    try await model.$allTripIdeas.load()
+    let set = try await stop(firstID)
+    #expect(set.bookingOpensAt == suggestion.opensAt)
+    #expect(set.bookingOpensForDate == "2030-02-09")
+    #expect(try await database.read { db in try Idea.find(idea.id).fetchOne(db)?.bookingWindow } == nil)
+
+    let beforeMove = try #require(model.plan.scheduled.first { $0.id == firstID })
+    model.moveToDay(beforeMove, day: 2)
+    try await model.$allTripIdeas.load()
+    let moved = try #require(model.plan.scheduled.first { $0.id == firstID })
+    guard case let .moved(_, new) = model.bookingCheck(for: moved, now: Date(timeIntervalSince1970: 0)) else {
+      Issue.record("Moving the meal must flag its opening")
+      return
+    }
+    let movedItem = try #require(model.bookingItem(for: firstID, now: Date(timeIntervalSince1970: 0)))
+    model.settleBooking(movedItem, useNew: false, now: Date(timeIntervalSince1970: 0))
+    #expect(try await stop(firstID).bookingOpensForDate == "2030-02-07")
+    #expect(try await stop(firstID).bookingOpensAt == suggestion.opensAt)
+
+    try await database.write { db in
+      try TripIdea.setBookingOpensAt(suggestion.opensAt, mealDate: LocalDate(year: 2030, month: 2, day: 9), stopID: firstID, in: db)
+    }
+    try await model.$allTripIdeas.load()
+    model.settleBooking(movedItem, useNew: true, now: Date(timeIntervalSince1970: 0))
+    #expect(try await stop(firstID).bookingOpensAt == new)
+    #expect(try await stop(firstID).bookingOpensForDate == "2030-02-07")
+    model.showDetail(idea, stopID: secondID)
+    #expect(model.detailStop(for: idea)?.id == secondID)
+    #expect(model.stopContext(for: idea)?.schedule.dayNumber == 5)
+    model.showDetail(idea, stopID: firstID)
+    #expect(model.detailStop(for: idea)?.id == firstID)
+
+    try await database.write { db in
+      try TripIdea.setBookingOpensAt(new, mealDate: nil, stopID: firstID, in: db)
+    }
+    try await model.$allTripIdeas.load()
+    let current = try #require(model.plan.scheduled.first { $0.id == firstID })
+    var draft = try #require(model.stopEditorDraft(for: current))
+    draft.booking.openingDate = new.addingTimeInterval(3600)
+    model.saveStop(draft)
+    #expect(try await stop(firstID).bookingOpensForDate == "2030-02-07")
+    #expect(try await stop(firstID).bookingOpensAt == new.addingTimeInterval(3600))
+
+    // The draft's opening belongs to Feb 7 even if a peer moves the stop before Save.
+    try await model.$allTripIdeas.load()
+    let beforePeerMove = try #require(model.plan.scheduled.first { $0.id == firstID })
+    var staleDraft = try #require(model.stopEditorDraft(for: beforePeerMove))
+    staleDraft.booking.openingDate = new.addingTimeInterval(7200)
+    model.moveToDay(beforePeerMove, day: 4)
+    try await model.$allTripIdeas.load()
+    model.saveStop(staleDraft)
+    #expect(try await stop(firstID).bookingOpensForDate == "2030-02-07")
+    try await model.$allTripIdeas.load()
+    let peerMoved = try #require(model.plan.scheduled.first { $0.id == firstID })
+    guard case .moved = model.bookingCheck(for: peerMoved, now: Date(timeIntervalSince1970: 0)) else {
+      Issue.record("A peer move while editing must leave the saved opening flagged")
+      return
+    }
+  }
+
   @Test
   @MainActor
   func addToCalendarDraftsTheOpeningInTheRestaurantZone() async throws {
@@ -286,7 +374,7 @@ struct BookingEditorMappingTests {
       try TripIdea.setBookingDetails(
         confirmationNumber: nil, bookingURL: "https://example.com/reserve", partySize: nil,
         stopID: stop.id, in: db)
-      try TripIdea.setBookingOpensAt(bookingOpening, stopID: stop.id, in: db)
+      try TripIdea.setBookingOpensAt(bookingOpening, mealDate: nil, stopID: stop.id, in: db)
       // The day's own zone differs, so only the restaurant's zone can give Tokyo.
       try TripDayTimeZone.set("Europe/London", forTrip: trip.id, day: 1, in: db)
       return (trip.id, stop.id)

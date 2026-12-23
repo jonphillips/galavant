@@ -177,6 +177,16 @@ extension Trip {
     return Calendar.current.date(byAdding: .day, value: number - 1, to: startDate)
   }
 
+  /// A trip day is read in the same calendar used to advance its start date.
+  public func localDate(forDay number: Int, calendar: Calendar = .current) -> LocalDate? {
+    guard let startDate, let date = calendar.date(byAdding: .day, value: number - 1, to: startDate) else { return nil }
+    var gregorian = Calendar(identifier: .gregorian)
+    gregorian.timeZone = calendar.timeZone
+    let components = gregorian.dateComponents([.year, .month, .day], from: date)
+    guard let year = components.year, let month = components.month, let day = components.day else { return nil }
+    return LocalDate(year: year, month: month, day: day)
+  }
+
   /// The exact inverse of `date(forDay:)`: which day number `pinnedDate` lands on
   /// given `startDate` (docs/trip-time-model.md §4). Day 1 == `startDate`'s
   /// calendar day; whole-day difference, so a pinned reservation keeps its real
@@ -802,9 +812,13 @@ extension TripIdea {
   }
 
   public static func setBookingOpensAt(
-    _ date: Date?, stopID: TripIdea.ID, in db: Database
+    _ date: Date?, mealDate: LocalDate?, stopID: TripIdea.ID, in db: Database
   ) throws {
-    try TripIdea.find(stopID).update { $0.bookingOpensAt = #bind(date) }.execute(db)
+    let setFor = date == nil ? nil : mealDate?.iso8601
+    try TripIdea.find(stopID).update {
+      $0.bookingOpensAt = #bind(date)
+      $0.bookingOpensForDate = #bind(setFor)
+    }.execute(db)
   }
 
   /// Re-derive `dayNumber` for every pinned stop on `tripID` after its `startDate`

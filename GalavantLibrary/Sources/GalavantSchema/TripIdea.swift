@@ -69,6 +69,8 @@ public struct TripIdea: Identifiable, Equatable, Sendable {
   public var pinnedDate: Date?
   public var bookingStatus: BookingStatus? = nil
   public var bookingOpensAt: Date?
+  /// Civil date of the meal for which the opening was chosen.
+  public var bookingOpensForDate: String?
   /// Booking metadata for a pinned reservation — free-form, never parsed.
   public var confirmationNumber: String?
   public var bookingURL: String?
@@ -109,6 +111,7 @@ public struct TripIdea: Identifiable, Equatable, Sendable {
     pinnedDate: Date? = nil,
     bookingStatus: BookingStatus? = nil,
     bookingOpensAt: Date? = nil,
+    bookingOpensForDate: String? = nil,
     confirmationNumber: String? = nil,
     bookingURL: String? = nil,
     partySize: Int? = nil,
@@ -141,6 +144,7 @@ public struct TripIdea: Identifiable, Equatable, Sendable {
     self.pinnedDate = pinnedDate
     self.bookingStatus = bookingStatus
     self.bookingOpensAt = bookingOpensAt
+    self.bookingOpensForDate = bookingOpensForDate
     self.confirmationNumber = confirmationNumber
     self.bookingURL = bookingURL
     self.partySize = partySize

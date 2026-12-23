@@ -234,6 +234,8 @@ final class CalendarReconciliationModel {
       try await database.write { db in
         try CalendarIgnoredEvent.upsert(ignored, in: db)
       }
+      // Cached reconciliation must see this write before the observed fetch refreshes.
+      try await $allIgnoredEvents.load()
       if let selectedCalendarID {
         await reconcileCached(
           trip: trip, plan: plan, selectedCalendarID: selectedCalendarID)
@@ -250,6 +252,8 @@ final class CalendarReconciliationModel {
       try await database.write { db in
         try CalendarIgnoredEvent.remove(id: ignored.id, in: db)
       }
+      // Cached reconciliation must see this write before the observed fetch refreshes.
+      try await $allIgnoredEvents.load()
       if let selectedCalendarID {
         await reconcileCached(
           trip: trip, plan: plan, selectedCalendarID: selectedCalendarID)

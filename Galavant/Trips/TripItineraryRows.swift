@@ -227,7 +227,7 @@ struct StopRowAccessory: View {
             .foregroundStyle(.secondary)
             .accessibilityLabel("Pinned reservation")
         }
-        BookingStatusGlyph(booking: booking)
+        BookingStatusGlyph(booking: booking, needsCheck: model.bookingCheck(for: resolved, now: model.date()) != .current)
         StopMenu(model: model, stop: resolved, booking: booking, facts: facts)
       }
     }
@@ -238,6 +238,7 @@ struct StopRowAccessory: View {
 /// already-resolved status. Guesses stay visually quiet beside actual decisions.
 struct BookingStatusGlyph: View {
   let booking: ResolvedBooking?
+  var needsCheck = false
 
   var body: some View {
     if let booking, let status = booking.status {
@@ -245,8 +246,8 @@ struct BookingStatusGlyph: View {
       case .toBook, .booked:
         (status == .toBook ? Icon.bookingToBook : Icon.bookingBooked).image
           .font(.caption)
-          .foregroundStyle(booking.source == .inferred ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint))
-          .accessibilityLabel(status == .toBook ? "Needs booking" : "Booked")
+          .foregroundStyle(needsCheck ? AnyShapeStyle(.orange) : booking.source == .inferred ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint))
+          .accessibilityLabel(needsCheck ? "Booking date to check" : status == .toBook ? "Needs booking" : "Booked")
       case .notNeeded:
         EmptyView()
       }

@@ -3,6 +3,12 @@
 History, newest first. The PR that completes a dispatch adds its entry naming its branch
 (jon-platform ADR-0005 D5). No dispatch reads this file.
 
+## 2026-12-23 — A booking date follows its meal (`effort/booking-date-follows-the-meal`)
+
+- **Result:** Booking openings remember the meal date, flag moved dates, and offer shared actions on the stop card and To Book. A deterministic note parser offers unsourced rules for review.
+- **Verification:** Ran against 7b71ab0 (NOT pushed: origin/effort/booking-date-follows-the-meal is at a6117c4). Passed: scripts/app-tests TripBookingUITests; xcodebuild test -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile -only-testing:GalavantTests -only-testing:GalavantUITests/TripBookingUITests; scripts/check-drift.sh; xcodebuild build-for-testing -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO; swift test --package-path GalavantMCP; swift test --package-path GalavantLibrary; swiftlint lint --strict. Failed: none. 763 schema tests, 150 places tests, 17 capture tests, 39 web tests, 11 MCP tests, 105 app tests and one booking UI test passed; 13 schema and one app known issue remain.
+- **Owed:** booking-date-follows-the-meal's device gate, in [device-passes.md](device-passes.md).
+
 ## 2026-12-22 — Hours gate retired, run sheet rewritten (plan PR `plan/run-sheet-after-tests`)
 
 - **Result:** **hours-refresh-fills-weekly-grid** is retired: `IdeaFormHoursRefreshTests` proves both its claims
