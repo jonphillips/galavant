@@ -148,6 +148,18 @@ struct TripBookingTests {
     #expect(!result.needsDate.contains { $0.row == .stop(undecided.id) })
   }
 
+  @Test func flaggedOpeningStaysToBookButLeavesOtherOpeningSections() {
+    let food = Idea(id: UUID(), name: "Dinner", kind: .food)
+    var entry = stop(food, .scheduled, .day(1), status: .toBook)
+    entry.bookingOpensAt = Date(timeIntervalSince1970: 100)
+    let plan = TripPlan(entries: [entry], ideasByID: [food.id: food], lengthInDays: 2)
+    let check = BookingOpeningCheck.recheck(setFor: LocalDate(year: 2027, month: 2, day: 9))
+    let rollup = TripBookingRollup(plan: plan, currentDay: nil, now: Date(timeIntervalSince1970: 0), checks: [entry.id: check])
+    #expect(rollup.toCheck.map(\.row) == [.stop(entry.id)])
+    #expect(rollup.toBook.map(\.row) == [.stop(entry.id)])
+    #expect(rollup.opensLater.isEmpty && rollup.openNow.isEmpty && rollup.needsDate.isEmpty)
+  }
+
   @Test func openingMovesFromLaterToNowAsTheClockPassesIt() {
     let opensAt = Date(timeIntervalSince1970: 120)
     let food = Idea(id: UUID(), name: "Dinner", kind: .food)
@@ -176,7 +188,7 @@ struct TripBookingTests {
         confirmationNumber: "CONF-2", bookingURL: "https://stop.example", partySize: 2,
         stopID: idea, in: db)
       let opening = Date(timeIntervalSince1970: 1_800_000_100)
-      try TripIdea.setBookingOpensAt(opening, stopID: idea, in: db)
+      try TripIdea.setBookingOpensAt(opening, mealDate: nil, stopID: idea, in: db)
       try TripIdea.setPinnedReservation(
         ReservationPin(date: Date(timeIntervalSince1970: 1_800_000_000)), stopID: idea, in: db)
       try TripIdea.setPinnedReservation(nil, stopID: idea, in: db)
@@ -196,6 +208,22 @@ struct TripBookingTests {
     #expect(values.1.bookingStatus == .booked)
     #expect(values.1.confirmationNumber == "HOTEL-8")
     #expect(values.1.bookingURL == "https://hotel.example")
+  }
+
+  @Test func openingAndMealDateAreWrittenAndClearedTogether() async throws {
+    let id = try await database.write { db in
+      let trip = try Trip.create(name: "Booking", in: db)
+      return try TripIdea.createFreeform(tripID: trip.id, title: "Dinner", in: db)
+    }
+    let date = LocalDate(year: 2027, month: 2, day: 9)
+    try await database.write { db in
+      try TripIdea.setBookingOpensAt(Date(timeIntervalSince1970: 500), mealDate: date, stopID: id, in: db)
+      let row = try #require(try TripIdea.find(id).fetchOne(db))
+      #expect(row.bookingOpensForDate == date.iso8601)
+      try TripIdea.setBookingOpensAt(nil, mealDate: date, stopID: id, in: db)
+      let cleared = try #require(try TripIdea.find(id).fetchOne(db))
+      #expect(cleared.bookingOpensAt == nil && cleared.bookingOpensForDate == nil)
+    }
   }
 
   private func stop(

@@ -72,14 +72,15 @@ extension TripPlanningModel {
   /// fields belong to this trip's `TripIdea` row; the shared Idea is linked from
   /// the editor rather than duplicated here.
   func editStop(_ stop: ResolvedStop) {
-    guard let idea = stop.idea else { return }
-    destination = .stopEditor(
-      StopEditorDraft(
-        stopID: stop.id,
-        stopTitle: stop.content.title,
-        idea: idea,
-        note: stop.entry.inlineNote ?? "",
-        booking: bookingFields(for: stop)))
+    guard let draft = stopEditorDraft(for: stop) else { return }
+    destination = .stopEditor(draft)
+  }
+
+  func stopEditorDraft(for stop: ResolvedStop) -> StopEditorDraft? {
+    guard let idea = stop.idea else { return nil }
+    return StopEditorDraft(
+      stopID: stop.id, stopTitle: stop.content.title, idea: idea,
+      note: stop.entry.inlineNote ?? "", booking: bookingFields(for: stop))
   }
 
   /// Commit entry fields without assigning the stop's hand-set schedule.
@@ -104,7 +105,9 @@ extension TripPlanningModel {
           in: db)
         if draft.booking.openingWasChanged {
           try TripIdea.setBookingOpensAt(
-            draft.booking.bookingOpeningDate, stopID: draft.stopID, in: db)
+            draft.booking.bookingOpeningDate,
+            mealDate: plan.scheduled.first(where: { $0.id == draft.stopID })?.entry.dayNumber.flatMap { trip?.localDate(forDay: $0) },
+            stopID: draft.stopID, in: db)
         }
       }
     }

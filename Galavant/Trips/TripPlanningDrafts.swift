@@ -126,6 +126,9 @@ struct BookingFieldsDraft {
   var suggestedOpening: Date?
   var suggestionRule: BookingWindowRule?
   var visitNote: String?
+  var resolvedRule: ResolvedBookingRule?
+  var visitDateCaption: String?
+  var suggestionWasUsed = false
   /// The opening the editor was loaded with. Save writes the field only when it changed,
   /// so an untouched row never overwrites a peer's newer value (per-field sync).
   private(set) var loadedOpeningDate: Date?
@@ -146,6 +149,8 @@ struct BookingFieldsDraft {
     bookingWindow: BookingWindow? = nil,
     suggestion: BookingSuggestion? = nil,
     visitNote: String? = nil,
+    resolvedRule: ResolvedBookingRule? = nil,
+    visitDateCaption: String? = nil,
     confirmationNumber: String = "",
     bookingURL: String = "",
     partySize: String = ""
@@ -165,6 +170,8 @@ struct BookingFieldsDraft {
     self.suggestedOpening = suggestion?.opensAt
     self.suggestionRule = suggestion?.rule
     self.visitNote = visitNote
+    self.resolvedRule = resolvedRule
+    self.visitDateCaption = visitDateCaption
     self.confirmationNumber = confirmationNumber
     self.bookingURL = bookingURL
     self.partySize = partySize
@@ -215,11 +222,12 @@ struct BookingFieldsDraft {
   mutating func useSuggestedOpening() {
     guard let suggestedOpening else { return }
     hasOpeningDate = true
+    suggestionWasUsed = true
     openingDate = suggestedOpening
   }
 
   var openingWasChanged: Bool {
-    bookingOpeningDate != loadedOpeningDate
+    suggestionWasUsed || bookingOpeningDate != loadedOpeningDate
   }
 
   /// The picker's starting value when no opening is stored: tomorrow at 10:00 in the

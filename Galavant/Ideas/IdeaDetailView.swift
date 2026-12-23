@@ -20,6 +20,20 @@ struct IdeaDetailView: View {
   let tripRationale: TripRationale?
   let canEdit: Bool
   let chrome: Chrome
+  let bookingModel: TripPlanningModel?
+  let bookingStopID: TripIdea.ID?
+  @State private var bookingDestination: CardBookingDestination?
+
+  private enum CardBookingDestination: Identifiable {
+    case editor(StopEditorDraft)
+    case calendar(BookingCalendarReminder)
+    var id: String {
+      switch self {
+      case let .editor(draft): "editor-\(draft.id)"
+      case let .calendar(reminder): "calendar-\(reminder.id)"
+      }
+    }
+  }
 
   enum Chrome {
     case navigationBar
@@ -31,13 +45,17 @@ struct IdeaDetailView: View {
     stopContext: StopDetailContext? = nil,
     tripRationale: TripRationale? = nil,
     canEdit: Bool = false,
-    chrome: Chrome = .navigationBar
+    chrome: Chrome = .navigationBar,
+    bookingModel: TripPlanningModel? = nil,
+    bookingStopID: TripIdea.ID? = nil
   ) {
     _model = State(initialValue: IdeaDossierModel(ideaID: ideaID))
     self.stopContext = stopContext
     self.tripRationale = tripRationale
     self.canEdit = canEdit
     self.chrome = chrome
+    self.bookingModel = bookingModel
+    self.bookingStopID = bookingStopID
   }
 
   var body: some View {
@@ -84,6 +102,17 @@ struct IdeaDetailView: View {
     .sheet(item: $model.destination.edit) { presentation in
       IdeaFormView(draft: presentation.draft, searchRegions: presentation.searchRegions)
     }
+    .sheet(item: $bookingDestination) { destination in
+      if let bookingModel {
+        switch destination {
+        case let .editor(draft): StopEditorSheet(model: bookingModel, draft: draft)
+        case let .calendar(reminder):
+          BookingCalendarEventEditor(reminder: reminder, selectedCalendarID: bookingModel.selectedBookingCalendarID) {
+            bookingDestination = nil
+          }
+        }
+      }
+    }
   }
 
   private func panelHeader(_ idea: Idea, onClose: @escaping () -> Void) -> some View {
@@ -113,6 +142,7 @@ struct IdeaDetailView: View {
   private func dossierList(_ dossier: IdeaDossier) -> some View {
     return List {
       overviewSections(dossier)
+      actionableBookingSection
       tripRationaleSection
       if dossier.notesPlacement == .top {
         notesSection(dossier)
@@ -124,7 +154,7 @@ struct IdeaDetailView: View {
       }
       tripContextSections(dossier.idea)
       gallerySection(dossier)
-      bookingWindowSection(dossier.idea)
+      if !hasActionableBooking { bookingWindowSection(dossier.idea) }
       hoursSections(dossier.idea)
       locationAndReferenceSections(dossier.idea)
       tagsAndNotesSections(dossier)
@@ -132,12 +162,35 @@ struct IdeaDetailView: View {
     }
   }
 
-  @ViewBuilder private func bookingWindowSection(_ idea: Idea) -> some View {
-    if let window = idea.bookingWindowValue {
-      let zone = window.timeZoneID.flatMap(TimeZone.init(identifier:)) ?? .current
+  private var bookingStop: ResolvedStop? {
+    guard let bookingModel, let bookingStopID else { return nil }
+    return bookingModel.plan.scheduled.first { $0.id == bookingStopID }
+  }
+
+  private var hasActionableBooking: Bool {
+    guard let stop = bookingStop else { return false }
+    return stop.entry.resolvedBooking(idea: stop.idea).status == .toBook
+  }
+
+  @ViewBuilder private var actionableBookingSection: some View {
+    if let bookingModel, let stop = bookingStop, hasActionableBooking,
+      let item = bookingModel.bookingItem(for: stop.id, now: bookingModel.date()) {
       Section("Booking") {
-        Text("\(BookingOpeningFormat.ruleString(window.rule, timeZone: zone)) · From \(window.source.displayName)")
-        if let url = URL(string: window.sourceURL) { BookingSourceButton(url: url) }
+        BookingOpeningActions(model: bookingModel, item: item, now: bookingModel.date()) {
+          if let draft = bookingModel.stopEditorDraft(for: stop) { bookingDestination = .editor(draft) }
+        } addCalendar: {
+          if let reminder = bookingModel.makeBookingCalendarReminder(for: item) { bookingDestination = .calendar(reminder) }
+        }
+        if let rule = bookingModel.bookingRule(for: stop) {
+          Text(BookingOpeningFormat.ruleString(rule.rule, timeZone: bookingModel.bookingZone(for: stop)))
+            .font(.caption).foregroundStyle(.secondary)
+          switch rule {
+          case let .window(window):
+            Text("From \(window.source.displayName)").font(.caption).foregroundStyle(.secondary)
+            if let url = URL(string: window.sourceURL) { BookingSourceButton(url: url) }
+          case let .note(note): Text("Chat’s note: “\(note.clause)”").font(.caption).foregroundStyle(.secondary)
+          }
+        }
       }
     }
   }
@@ -172,6 +225,9 @@ struct IdeaDetailView: View {
       Section("On this trip") {
         rationaleRow("Chat’s pick", tripRationale.priorityListLabel)
         rationaleRow("Visit", tripRationale.visit)
+        if let stop = bookingStop, let caption = bookingModel?.visitDateCaption(for: stop) {
+          Text(caption).font(.caption).foregroundStyle(.secondary)
+        }
         rationaleRow("Why", tripRationale.why)
         rationaleRow("Fit", tripRationale.fit)
         rationaleRow("Note", tripRationale.note)

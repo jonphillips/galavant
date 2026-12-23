@@ -55,7 +55,7 @@ struct StopEditorSheet: View {
           Button("Cancel") { dismiss() }
         }
         ToolbarItem(placement: .confirmationAction) {
-          Button("Save") { model.saveStop(draft) }
+          Button("Save") { model.saveStop(draft); dismiss() }
         }
       }
     }
@@ -81,10 +81,14 @@ struct BookingFields: View {
 
     if booking.status == .toBook, draft.tracksOpening {
       Toggle("Booking opens", isOn: $draft.hasOpeningDate)
-      if !draft.hasOpeningDate, let rule = draft.suggestionRule {
+      if let rule = draft.suggestionRule {
         VStack(alignment: .leading, spacing: 6) {
-          let zone = draft.bookingWindow?.timeZoneID.flatMap(TimeZone.init(identifier:)) ?? draft.openingTimeZone
-          Text("Chat: \(BookingOpeningFormat.ruleString(rule, timeZone: zone))")
+          let zone = draft.openingTimeZone
+          if case let .note(note) = draft.resolvedRule {
+            Text("Chat’s note: “\(note.clause)”")
+              .font(.subheadline).foregroundStyle(.secondary)
+          }
+          Text("\(BookingOpeningFormat.ruleString(rule, timeZone: zone))")
             .font(.subheadline).foregroundStyle(.secondary)
           if let opening = draft.suggestedOpening {
             Text("Opens \(BookingOpeningFormat.string(moment: opening, timeZone: zone, deviceTimeZone: .current))")
@@ -104,8 +108,11 @@ struct BookingFields: View {
         }
         Button("Already open") { draft.alreadyOpenButtonTapped() }
       }
-      if draft.bookingWindow == nil, let note = draft.visitNote, !note.isEmpty {
-        DisclosureGroup("Visit note") { Text(note).font(.subheadline).foregroundStyle(.secondary) }
+      if let note = draft.visitNote, !note.isEmpty {
+        DisclosureGroup("Visit note") {
+          Text(note).font(.subheadline).foregroundStyle(.secondary)
+          if let caption = draft.visitDateCaption { Text(caption).font(.caption).foregroundStyle(.secondary) }
+        }
       }
     }
 

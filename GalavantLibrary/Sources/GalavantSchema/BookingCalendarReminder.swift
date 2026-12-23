@@ -15,8 +15,8 @@ public struct BookingCalendarReminder: Equatable, Identifiable, Sendable {
   public let url: URL?
   public let notes: String
 
-  /// `mealDate` is a trip-day date from `Trip.date(forDay:)`, which is a calendar day
-  /// in `calendarTimeZone` (the device's), so it's formatted there; `timeZone` is the
+  /// `mealDate` is the trip's civil day represented in `calendarTimeZone`,
+  /// so it's formatted there; `timeZone` is the
   /// opening's zone. Formatting the day in the restaurant's zone can land on the day
   /// before when the device is east of it.
   public init?(
@@ -25,7 +25,8 @@ public struct BookingCalendarReminder: Equatable, Identifiable, Sendable {
     mealDate: Date,
     calendarTimeZone: TimeZone,
     timeZone: TimeZone,
-    bookingWindow: BookingWindow?
+    bookingWindow: BookingWindow?,
+    noteRule: ResolvedBookingRule? = nil
   ) {
     guard case let .opensLater(moment)? = item.opening else { return nil }
     title = "Book \(item.title)"
@@ -42,6 +43,10 @@ public struct BookingCalendarReminder: Equatable, Identifiable, Sendable {
     if let bookingWindow {
       lines.append(BookingOpeningFormat.ruleString(bookingWindow.rule, timeZone: timeZone))
       lines.append(bookingWindow.sourceURL)
+    }
+    if case let .note(note) = noteRule {
+      lines.append(BookingOpeningFormat.ruleString(note.rule, timeZone: timeZone))
+      lines.append(note.clause)
     }
     lines.append(Self.marker)
     notes = lines.joined(separator: "\n")

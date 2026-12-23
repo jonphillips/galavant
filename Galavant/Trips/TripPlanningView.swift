@@ -64,7 +64,7 @@ struct TripPlanningView: View {
     // `plan` is reconstructed by the model. Build the booking projection once at
     // the planning boundary, then pass its resolved values to every display surface.
     let plan = model.plan
-    let bookingRollup = TripBookingRollup(plan: plan, currentDay: model.liveDay)
+    let bookingRollup = TripBookingRollup(plan: plan, currentDay: model.liveDay, checks: model.bookingChecks(now: model.date()))
     let bookingByRow = Dictionary(
       bookingRollup.items.map { ($0.row, $0.booking) },
       uniquingKeysWith: { first, _ in first })
@@ -104,7 +104,13 @@ struct TripPlanningView: View {
         // they're one tap away; Start Day / Reconcile appear when they apply.
         if bookingRollup.toBookCount > 0 {
           Button { model.destination = .booking } label: {
-            Icon.bookingToBook.label(bookingPillLabel(bookingRollup))
+            HStack(spacing: 3) {
+              Icon.bookingToBook.label(bookingPillLabel(bookingRollup))
+              let count = bookingRollup.toCheck.count + bookingRollup.needsDate.count
+              if count > 0 { Text("\(count)").font(.caption.bold()) }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(bookingPillLabel(bookingRollup))
           }
           .buttonStyle(.bordered)
         } else if !bookingRollup.booked.isEmpty || !bookingRollup.decide.isEmpty {
@@ -181,6 +187,7 @@ struct TripPlanningView: View {
   }
 
   private func bookingPillLabel(_ rollup: TripBookingRollup) -> LocalizedStringKey {
+    if !rollup.toCheck.isEmpty { return "\(rollup.toBookCount) to book · \(rollup.toCheck.count) to check · \(rollup.needsDateCount) need a date" }
     if rollup.needsDateCount == 0 { return "\(rollup.toBookCount) to book" }
     return "\(rollup.toBookCount) to book · \(rollup.needsDateCount) need a date"
   }

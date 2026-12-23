@@ -4,21 +4,25 @@ import SQLiteData
 
 extension TripPlanningModel {
   func addBookingCalendarReminder(for item: TripBookingItem) {
+    bookingCalendarReminder = makeBookingCalendarReminder(for: item)
+  }
+
+  func makeBookingCalendarReminder(for item: TripBookingItem) -> BookingCalendarReminder? {
     guard case let .stop(id) = item.row,
       let stop = plan.scheduled.first(where: { $0.id == id }),
       let day = stop.entry.dayNumber,
-      let mealDate = trip?.date(forDay: day)
-    else { return }
-    let window = bookingWindow(for: item)
-    let timeZone = window?.timeZoneID.flatMap(TimeZone.init(identifier:))
-      ?? dayTimeZone(forDay: day) ?? .current
-    bookingCalendarReminder = BookingCalendarReminder(
+      let civilDate = trip?.localDate(forDay: day),
+      let mealDate = civilDate.date(in: Calendar.current.timeZone)
+    else { return nil }
+    let rule = bookingRule(for: stop)
+    let timeZone = bookingZone(for: stop)
+    return BookingCalendarReminder(
       item: item,
       tripName: trip?.name ?? "Trip",
       mealDate: mealDate,
       calendarTimeZone: Calendar.current.timeZone,
       timeZone: timeZone,
-      bookingWindow: window)
+      bookingWindow: stop.idea?.bookingWindowValue, noteRule: rule)
   }
 
   var selectedBookingCalendarID: String? {
@@ -27,11 +31,6 @@ extension TripPlanningModel {
       calendarIngestionClient.calendars().contains(where: { $0.id == selectedID })
     else { return nil }
     return selectedID
-  }
-
-  private func bookingWindow(for item: TripBookingItem) -> BookingWindow? {
-    guard case let .stop(id) = item.row else { return nil }
-    return plan.scheduled.first(where: { $0.id == id })?.idea?.bookingWindowValue
   }
 
   func bookingFields(for stop: ResolvedStop) -> BookingFieldsDraft {
@@ -46,10 +45,13 @@ extension TripPlanningModel {
       now: date(),
       tracksOpening: stop.idea != nil,
       openingDate: stop.entry.bookingOpensAt,
-      openingTimeZone: stop.entry.dayNumber.flatMap { dayTimeZone(forDay: $0) } ?? .current,
+      openingTimeZone: bookingZone(for: stop),
       bookingWindow: stop.idea?.bookingWindowValue,
-      suggestion: bookingSuggestion(for: stop, now: date()),
+      suggestion: stop.entry.bookingOpensAt == nil || bookingCheck(for: stop, now: date()) != .current
+        ? bookingSuggestion(for: stop, now: date()) : nil,
       visitNote: stop.entry.rationaleVisit,
+      resolvedRule: bookingRule(for: stop),
+      visitDateCaption: visitDateCaption(for: stop),
       confirmationNumber: stop.entry.confirmationNumber ?? "",
       bookingURL: stop.entry.bookingURL ?? "",
       partySize: stop.entry.partySize.map(String.init) ?? "")
@@ -62,18 +64,74 @@ extension TripPlanningModel {
     return bookingSuggestion(for: stop, now: now)
   }
 
-  private func bookingSuggestion(for stop: ResolvedStop, now: Date) -> BookingSuggestion? {
+  func visitDateCaption(for stop: ResolvedStop) -> String? {
+    guard let trip, let note = stop.entry.rationaleVisit, let day = stop.entry.dayNumber,
+      let meal = trip.localDate(forDay: day),
+      let mentioned = VisitNoteDates.firstDifferentDate(in: note, trip: trip, stopDate: meal),
+      let mentionedDate = mentioned.date(in: Calendar.current.timeZone),
+      let actualDate = meal.date(in: Calendar.current.timeZone) else { return nil }
+    let formatter = DateFormatter()
+    formatter.setLocalizedDateFormatFromTemplate("MMMd")
+    return "Mentions \(formatter.string(from: mentionedDate)). This stop is now \(BookingOpeningFormat.mealDate(actualDate, timeZone: Calendar.current.timeZone))."
+  }
+
+  func bookingItem(for stopID: TripIdea.ID, now: Date) -> TripBookingItem? {
+    TripBookingRollup(plan: plan, currentDay: liveDay, now: now, checks: bookingChecks(now: now))
+      .items.first { $0.row == .stop(stopID) }
+  }
+
+  func bookingRule(for stop: ResolvedStop) -> ResolvedBookingRule? {
+    ResolvedBookingRule.resolve(window: stop.idea?.bookingWindowValue, visitNote: stop.entry.rationaleVisit)
+  }
+
+  func bookingZone(for stop: ResolvedStop) -> TimeZone {
+    bookingRule(for: stop)?.timeZoneID.flatMap(TimeZone.init(identifier:))
+      ?? stop.entry.dayNumber.flatMap { dayTimeZone(forDay: $0) } ?? .current
+  }
+
+  func bookingCheck(for stop: ResolvedStop, now: Date) -> BookingOpeningCheck {
+    let day = stop.entry.dayNumber
+    let mealTime: LocalTime? = {
+      guard case let .timed(_, start, _) = stop.entry.schedule else { return nil }
+      return LocalTime(iso8601: start)
+    }()
+    return .check(
+      status: stop.entry.resolvedBooking(idea: stop.idea).status,
+      opensAt: stop.entry.bookingOpensAt, setFor: stop.entry.bookingOpensForDate,
+      mealDate: day.flatMap { trip?.localDate(forDay: $0) }, mealTime: mealTime,
+      rule: bookingRule(for: stop), dayTimeZone: day.flatMap { dayTimeZone(forDay: $0) } ?? .current, now: now)
+  }
+
+  func bookingChecks(now: Date) -> [TripIdea.ID: BookingOpeningCheck] {
+    Dictionary(plan.scheduled.map { ($0.id, bookingCheck(for: $0, now: now)) }, uniquingKeysWith: { first, _ in first })
+  }
+
+  func bookingSuggestion(for stop: ResolvedStop, now: Date) -> BookingSuggestion? {
     let day = stop.entry.dayNumber
     let zone = day.flatMap { dayTimeZone(forDay: $0) } ?? .current
-    let date = day.flatMap { trip?.localDate(forDay: $0) }
     let mealTime: LocalTime? = {
       guard case let .timed(_, start, _) = stop.entry.schedule else { return nil }
       return LocalTime(iso8601: start)
     }()
     return BookingSuggestion.make(
       status: stop.entry.resolvedBooking(idea: stop.idea).status, kind: stop.idea?.kind,
-      hasOpeningDate: stop.entry.bookingOpensAt != nil, mealDate: date, mealTime: mealTime,
-      dayTimeZone: zone, window: stop.idea?.bookingWindowValue, now: now)
+      mealDate: day.flatMap { trip?.localDate(forDay: $0) }, mealTime: mealTime,
+      dayTimeZone: zone, resolvedRule: bookingRule(for: stop), now: now)
+  }
+
+  func settleBooking(_ item: TripBookingItem, useNew: Bool, now: Date) {
+    guard case let .stop(id) = item.row,
+      let stop = plan.scheduled.first(where: { $0.id == id }),
+      let old = stop.entry.bookingOpensAt else { return }
+    let opening: Date
+    if useNew, case let .moved(_, new) = bookingCheck(for: stop, now: now) { opening = new }
+    else { opening = old }
+    let mealDate = stop.entry.dayNumber.flatMap { trip?.localDate(forDay: $0) }
+    withErrorReporting {
+      try database.write { db in
+        try TripIdea.setBookingOpensAt(opening, mealDate: mealDate, stopID: id, in: db)
+      }
+    }
   }
 
   func useBookingSuggestion(for item: TripBookingItem, now: Date) {
@@ -82,7 +140,7 @@ extension TripPlanningModel {
       let suggestion = bookingSuggestion(for: stop, now: now), let opensAt = suggestion.opensAt
     else { return }
     withErrorReporting {
-      try database.write { db in try TripIdea.setBookingOpensAt(opensAt, stopID: id, in: db) }
+      try database.write { db in try TripIdea.setBookingOpensAt(opensAt, mealDate: stop.entry.dayNumber.flatMap { trip?.localDate(forDay: $0) }, stopID: id, in: db) }
     }
   }
 

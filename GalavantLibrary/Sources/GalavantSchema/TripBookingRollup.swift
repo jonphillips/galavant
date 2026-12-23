@@ -52,10 +52,11 @@ public struct TripBookingRollup: Equatable, Sendable {
   public let openNow: [TripBookingItem]
   public let opensLater: [TripBookingItem]
   public let needsDate: [TripBookingItem]
+  public let toCheck: [TripBookingItem]
   public var toBookCount: Int { toBook.count }
   public var needsDateCount: Int { needsDate.count }
 
-  public init(plan: TripPlan, currentDay: Int?, now: Date = .now) {
+  public init(plan: TripPlan, currentDay: Int?, now: Date = .now, checks: [TripIdea.ID: BookingOpeningCheck] = [:]) {
     var toBook: [TripBookingItem] = []
     var decide: [TripBookingItem] = []
     var booked: [TripBookingItem] = []
@@ -63,6 +64,7 @@ public struct TripBookingRollup: Equatable, Sendable {
     var openNow: [TripBookingItem] = []
     var opensLater: [TripBookingItem] = []
     var needsDate: [TripBookingItem] = []
+    var toCheck: [TripBookingItem] = []
 
     for stop in plan.scheduled {
       let entry = stop.entry
@@ -82,7 +84,11 @@ public struct TripBookingRollup: Equatable, Sendable {
       guard entry.completedAt == nil, entry.skippedAt == nil else { continue }
       if let currentDay, let day = entry.dayNumber, day < currentDay { continue }
       Self.append(item, to: &toBook, decide: &decide, booked: &booked)
-      Self.appendOpening(item, to: &openNow, opensLater: &opensLater, needsDate: &needsDate)
+      if let check = checks[entry.id], check != .current, booking.status == .toBook {
+        toCheck.append(item)
+      } else {
+        Self.appendOpening(item, to: &openNow, opensLater: &opensLater, needsDate: &needsDate)
+      }
     }
 
     for stay in plan.stays {
@@ -111,14 +117,18 @@ public struct TripBookingRollup: Equatable, Sendable {
     self.booked = Self.sorted(booked)
     self.items = items
     self.openNow = Self.sorted(openNow)
-    self.opensLater = opensLater.sorted { lhs, rhs in
-      guard case let .opensLater(left) = lhs.opening,
-        case let .opensLater(right) = rhs.opening
-      else { return false }
-      if left != right { return left < right }
-      return Self.precedesByDay(lhs, rhs)
-    }
+    self.opensLater = Self.sortedOpenings(opensLater)
     self.needsDate = Self.sorted(needsDate)
+    self.toCheck = Self.sorted(toCheck)
+  }
+
+  private static func sortedOpenings(_ items: [TripBookingItem]) -> [TripBookingItem] {
+    items.sorted { lhs, rhs in
+      guard case let .opensLater(left) = lhs.opening,
+        case let .opensLater(right) = rhs.opening else { return false }
+      if left != right { return left < right }
+      return precedesByDay(lhs, rhs)
+    }
   }
 
   private static func appendOpening(

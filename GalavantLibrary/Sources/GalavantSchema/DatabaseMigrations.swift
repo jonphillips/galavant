@@ -15,6 +15,7 @@ public enum GalavantDatabaseMigrations {
     GalavantDatabaseMigrationRegistrationsC.register4(into: &migrator)
     GalavantDatabaseMigrationRegistrationsC.register5(into: &migrator)
     GalavantDatabaseMigrationRegistrationsC.register6(into: &migrator)
+    GalavantDatabaseMigrationRegistrationsC.register7(into: &migrator)
     return migrator
   }
 

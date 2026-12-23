@@ -111,7 +111,7 @@ struct DatabaseBackupTests {
     let oldStore = try DatabaseQueue(path: oldStoreURL.path)
     let migrator = GalavantDatabaseMigrations.makeMigrator()
     try migrator.migrate(oldStore)
-    let previousMigrations = Array(migrator.migrations.suffix(7))
+    let previousMigrations = Array(migrator.migrations.suffix(8))
     let existingTripID = UUID()
     let existingTripIdeaID = UUID()
     try await oldStore.write { db in
@@ -130,6 +130,7 @@ struct DatabaseBackupTests {
       try db.execute(sql: "ALTER TABLE tripIdeas DROP COLUMN rationalePriorityOutOf")
       try db.execute(sql: "ALTER TABLE tripIdeas DROP COLUMN rationalePriorityList")
       try db.execute(sql: "ALTER TABLE tripIdeas DROP COLUMN bookingOpensAt")
+      try db.execute(sql: "ALTER TABLE tripIdeas DROP COLUMN bookingOpensForDate")
       try db.execute(sql: "ALTER TABLE ideas DROP COLUMN bookingWindow")
       for migration in previousMigrations {
         try db.execute(

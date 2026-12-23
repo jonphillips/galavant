@@ -810,9 +810,13 @@ extension TripIdea {
   }
 
   public static func setBookingOpensAt(
-    _ date: Date?, stopID: TripIdea.ID, in db: Database
+    _ date: Date?, mealDate: LocalDate?, stopID: TripIdea.ID, in db: Database
   ) throws {
-    try TripIdea.find(stopID).update { $0.bookingOpensAt = #bind(date) }.execute(db)
+    let setFor = date == nil ? nil : mealDate?.iso8601
+    try TripIdea.find(stopID).update {
+      $0.bookingOpensAt = #bind(date)
+      $0.bookingOpensForDate = #bind(setFor)
+    }.execute(db)
   }
 
   /// Re-derive `dayNumber` for every pinned stop on `tripID` after its `startDate`
