@@ -145,9 +145,9 @@ public struct BookingSuggestion: Equatable, Sendable {
 
   public static func make(
     status: BookingStatus?, kind: IdeaKind?, mealDate: LocalDate?, mealTime: LocalTime?,
-    dayTimeZone: TimeZone, resolvedRule: ResolvedBookingRule?, now: Date
+    dayTimeZone: TimeZone, resolvedRule: ResolvedBookingRule?, now: Date, allowNonFood: Bool = false
   ) -> BookingSuggestion? {
-    guard status == .toBook, kind == .food, let resolvedRule else { return nil }
+    guard status == .toBook, kind == .food || allowNonFood, let resolvedRule else { return nil }
     let zone = resolvedRule.timeZoneID.flatMap(TimeZone.init(identifier:)) ?? dayTimeZone
     let opening = mealDate.flatMap { resolvedRule.rule.opening(forMealOn: $0, mealTime: mealTime, in: zone, now: now) }
     return BookingSuggestion(opensAt: opening, rule: resolvedRule.rule)

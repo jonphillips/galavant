@@ -13,6 +13,10 @@ import Testing
     let rule = ResolvedBookingRule.note(note)
     let old = try #require(note.rule.opening(forMealOn: oldMeal, mealTime: nil, in: zone, now: now))
     let new = try #require(note.rule.opening(forMealOn: meal, mealTime: nil, in: zone, now: now))
+    var denver = Calendar(identifier: .gregorian)
+    denver.timeZone = zone
+    #expect(old == denver.date(from: DateComponents(year: 2027, month: 1, day: 10, hour: 9)))
+    #expect(new == denver.date(from: DateComponents(year: 2027, month: 1, day: 8, hour: 9)))
     func check(_ status: BookingStatus? = .toBook, _ stored: String? = nil, _ rule: ResolvedBookingRule? = nil, _ clock: Date? = nil) -> BookingOpeningCheck {
       .check(status: status, opensAt: old, setFor: stored, mealDate: meal, mealTime: nil,
         rule: rule, dayTimeZone: zone, now: clock ?? now)
@@ -53,7 +57,18 @@ import Testing
     let note = try #require(VisitNoteBookingRule.parse("reported 30-day reservation release at 9 AM Mountain Time"))
     #expect(note.rule == .daysAhead(30, releaseTime: LocalTime(hour: 9, minute: 0)))
     #expect(note.timeZoneID == "America/Denver")
+    let opening = try #require(note.rule.opening(forMealOn: oldMeal, mealTime: nil, in: zone, now: now))
+    var denver = Calendar(identifier: .gregorian)
+    denver.timeZone = zone
+    #expect(opening == denver.date(from: DateComponents(year: 2027, month: 1, day: 10, hour: 9)))
     #expect(VisitNoteBookingRule.parse("Reservations 30 to 60 days ahead") == nil)
+    #expect(VisitNoteBookingRule.parse("30–60-day reservation release window at 9 AM MT") == nil)
+    #expect(VisitNoteBookingRule.parse("Reservation release 30 to 60 days ahead. Book 30 days ahead.") == nil)
+    #expect(VisitNoteBookingRule.parse("Lunch starts at 11 AM, but reservations open 30 days ahead at 9 AM MT") == nil)
+    let sentence = try #require(VisitNoteBookingRule.parse("Reservations open 30 days ahead at 9 a.m. Cancel through Resy."))
+    #expect(sentence.rule == .daysAhead(30, releaseTime: LocalTime(hour: 9, minute: 0)))
+    #expect(sentence.clause == "Reservations open 30 days ahead at 9 a.m.")
+    #expect(VisitNoteBookingRule.parse("Reservations open 30 days ahead at 9 A.M. Mountain Time")?.clause.contains("A.M.") == true)
     #expect(VisitNoteBookingRule.parse("Book 30 days ahead or 60 days ahead") == nil)
     #expect(VisitNoteBookingRule.parse("Cancel reservations 30 days ahead") == nil)
     #expect(VisitNoteBookingRule.parse("Book 30 days ahead. Book 60 days ahead.") == nil)

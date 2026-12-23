@@ -108,11 +108,12 @@ struct BookingFields: View {
         }
         Button("Already open") { draft.alreadyOpenButtonTapped() }
       }
-      if let note = draft.visitNote, !note.isEmpty {
-        DisclosureGroup("Visit note") {
-          Text(note).font(.subheadline).foregroundStyle(.secondary)
-          if let caption = draft.visitDateCaption { Text(caption).font(.caption).foregroundStyle(.secondary) }
-        }
+    }
+
+    if let note = draft.visitNote, !note.isEmpty {
+      DisclosureGroup("Visit note") {
+        Text(note).font(.subheadline).foregroundStyle(.secondary)
+        if let caption = draft.visitDateCaption { Text(caption).font(.caption).foregroundStyle(.secondary) }
       }
     }
 

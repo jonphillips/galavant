@@ -33,14 +33,19 @@ public struct VisitNoteBookingRule: Equatable, Sendable {
   /// Review-dependent: retain the source clause so the user can judge the inferred rule.
   public static func parse(_ note: String) -> Self? {
     // Protect the periods in clock abbreviations before splitting sentences.
-    let protected = note.replacingOccurrences(of: #"(?i)\b([ap])\.m\."#, with: "$1∎m∎", options: .regularExpression)
-    let clauses = protected.components(separatedBy: CharacterSet(charactersIn: ".;!?"))
+    let protected = note.replacingOccurrences(of: #"(?i)\b([ap])\.(m)\."#, with: "$1∎$2∎", options: .regularExpression)
+    // An abbreviation can also end a sentence. Keep a following named zone in
+    // the clause; a new capitalized sentence starts a new clause.
+    let separated = protected.replacingOccurrences(
+      of: #"∎\s+(?=[A-Z])(?!Eastern\b|Central\b|Mountain\b|Pacific\b|Time\b|[ECMP][SD]?T\b)"#,
+      with: "∎; ", options: .regularExpression)
+    let clauses = separated.components(separatedBy: CharacterSet(charactersIn: ".;!?"))
     var found: [Self] = []
     for raw in clauses {
       let clause = raw.replacingOccurrences(of: "∎", with: ".").trimmingCharacters(in: .whitespacesAndNewlines)
-      guard clause.matches(#"(?i)\b(reserv\w*|book\w*|table\w*|release\w*)\b"#),
-        !clause.matches(#"(?i)\b(cancel\w*|\d+\s*(?:to|or|[-–])\s*\d+\s*(?:days?|months?))\b"#)
-      else { continue }
+      guard clause.matches(#"(?i)\b(reserv\w*|book\w*|table\w*|release\w*)\b"#) else { continue }
+      if clause.matches(#"(?i)\b\d+\s*(?:to|or|[-–])\s*\d+\s*-?\s*(?:days?|months?)\b"#) { return nil }
+      guard !clause.matches(#"(?i)\bcancel\w*\b"#) else { continue }
       let lead = #"(?i)\b(\d+)\s*(?:-\s*(day|month)s?\b|\s+(day|month)s?\s+(?:ahead|in\s+advance|out|before)\b)"#
       guard let regex = try? NSRegularExpression(pattern: lead) else { return nil }
       let countOfLeads = regex.numberOfMatches(in: clause, range: NSRange(clause.startIndex..., in: clause))
@@ -49,7 +54,11 @@ public struct VisitNoteBookingRule: Equatable, Sendable {
         let count = Int(countText), count > 0 else { continue }
       let unit = (match[2] ?? match[3] ?? "").lowercased()
       var time: LocalTime?
-      if let clock = clause.firstMatch(#"(?i)\b(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)\b|\b(?:at\s+)?(\d{1,2}):(\d{2})\b"#) {
+      let clockPattern = #"(?i)\b(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)\b|\b(?:at\s+)?(\d{1,2}):(\d{2})\b"#
+      guard let clockRegex = try? NSRegularExpression(pattern: clockPattern) else { return nil }
+      let clockCount = clockRegex.numberOfMatches(in: clause, range: NSRange(clause.startIndex..., in: clause))
+      guard clockCount <= 1 else { return nil }
+      if let clock = clause.firstMatch(clockPattern) {
         let hourText = clock[1] ?? clock[4]
         let minuteText = clock[2] ?? clock[5] ?? "0"
         if var hour = hourText.flatMap(Int.init), let minute = Int(minuteText) {

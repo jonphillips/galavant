@@ -24,6 +24,16 @@ import Testing
     #expect(Trip(id: UUID()).localDate(forDay: 1, calendar: eastern) == nil)
   }
 
+  @Test func nonGregorianCalendarStillProducesGregorianCivilDates() throws {
+    var buddhist = Calendar(identifier: .buddhist)
+    buddhist.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+    var gregorian = Calendar(identifier: .gregorian)
+    gregorian.timeZone = buddhist.timeZone
+    let start = try #require(gregorian.date(from: DateComponents(year: 2027, month: 2, day: 6)))
+    let trip = Trip(id: UUID(), startDate: start)
+    #expect(trip.localDate(forDay: 2, calendar: buddhist) == LocalDate(year: 2027, month: 2, day: 7))
+  }
+
   @Test func windowRoundTripsAndMalformedHandoffIsDropped() throws {
     let window = BookingWindow(
       rule: .daysAhead(30, releaseTime: LocalTime(hour: 9, minute: 0)), timeZoneID: "America/Denver",
@@ -99,6 +109,17 @@ import Testing
     #expect(BookingSuggestion.make(
       status: .toBook, kind: .food, hasOpeningDate: false, mealDate: nil,
       mealTime: nil, dayTimeZone: zone, window: nil, now: Date(timeIntervalSince1970: 0)) == nil)
+  }
+
+  @Test func movedNonFoodStopCanOfferItsExistingRule() throws {
+    let note = try #require(VisitNoteBookingRule.parse("Booking opens 30 days ahead at 9 AM MT"))
+    let arguments = ResolvedBookingRule.note(note)
+    let meal = LocalDate(year: 2027, month: 2, day: 7)
+    let zone = try #require(TimeZone(identifier: "America/Denver"))
+    #expect(BookingSuggestion.make(status: .toBook, kind: .drink, mealDate: meal, mealTime: nil,
+      dayTimeZone: zone, resolvedRule: arguments, now: Date(timeIntervalSince1970: 0)) == nil)
+    #expect(BookingSuggestion.make(status: .toBook, kind: .drink, mealDate: meal, mealTime: nil,
+      dayTimeZone: zone, resolvedRule: arguments, now: Date(timeIntervalSince1970: 0), allowNonFood: true)?.opensAt != nil)
   }
 
   @Test func ruleFormattingUsesSuppliedTimeZoneAndHumanizesDateAndCounts() throws {

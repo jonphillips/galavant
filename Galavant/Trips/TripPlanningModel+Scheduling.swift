@@ -106,7 +106,7 @@ extension TripPlanningModel {
         if draft.booking.openingWasChanged {
           try TripIdea.setBookingOpensAt(
             draft.booking.bookingOpeningDate,
-            mealDate: plan.scheduled.first(where: { $0.id == draft.stopID })?.entry.dayNumber.flatMap { trip?.localDate(forDay: $0) },
+            mealDate: draft.booking.mealDate,
             stopID: draft.stopID, in: db)
         }
       }

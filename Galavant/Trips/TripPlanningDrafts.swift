@@ -128,6 +128,7 @@ struct BookingFieldsDraft {
   var visitNote: String?
   var resolvedRule: ResolvedBookingRule?
   var visitDateCaption: String?
+  var mealDate: LocalDate?
   var suggestionWasUsed = false
   /// The opening the editor was loaded with. Save writes the field only when it changed,
   /// so an untouched row never overwrites a peer's newer value (per-field sync).
@@ -151,6 +152,7 @@ struct BookingFieldsDraft {
     visitNote: String? = nil,
     resolvedRule: ResolvedBookingRule? = nil,
     visitDateCaption: String? = nil,
+    mealDate: LocalDate? = nil,
     confirmationNumber: String = "",
     bookingURL: String = "",
     partySize: String = ""
@@ -172,6 +174,7 @@ struct BookingFieldsDraft {
     self.visitNote = visitNote
     self.resolvedRule = resolvedRule
     self.visitDateCaption = visitDateCaption
+    self.mealDate = mealDate
     self.confirmationNumber = confirmationNumber
     self.bookingURL = bookingURL
     self.partySize = partySize

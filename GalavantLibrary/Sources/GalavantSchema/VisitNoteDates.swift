@@ -1,7 +1,7 @@
 import Foundation
 
 public enum VisitNoteDates {
-  /// The first explicitly mentioned month and day within the trip, if it is not this stop's day.
+  /// Intentionally lossy: ignore years and out-of-trip dates; return a mismatch for review only.
   public static func firstDifferentDate(
     in note: String, trip: Trip, stopDate: LocalDate?, calendar: Calendar = .current
   ) -> LocalDate? {

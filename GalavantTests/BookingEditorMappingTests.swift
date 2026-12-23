@@ -325,6 +325,9 @@ struct BookingEditorMappingTests {
     model.showDetail(idea, stopID: firstID)
     #expect(model.detailStop(for: idea)?.id == firstID)
 
+    try await database.write { db in
+      try TripIdea.setBookingOpensAt(new, mealDate: nil, stopID: firstID, in: db)
+    }
     try await model.$allTripIdeas.load()
     let current = try #require(model.plan.scheduled.first { $0.id == firstID })
     var draft = try #require(model.stopEditorDraft(for: current))
@@ -332,6 +335,22 @@ struct BookingEditorMappingTests {
     model.saveStop(draft)
     #expect(try await stop(firstID).bookingOpensForDate == "2030-02-07")
     #expect(try await stop(firstID).bookingOpensAt == new.addingTimeInterval(3600))
+
+    // The draft's opening belongs to Feb 7 even if a peer moves the stop before Save.
+    try await model.$allTripIdeas.load()
+    let beforePeerMove = try #require(model.plan.scheduled.first { $0.id == firstID })
+    var staleDraft = try #require(model.stopEditorDraft(for: beforePeerMove))
+    staleDraft.booking.openingDate = new.addingTimeInterval(7200)
+    model.moveToDay(beforePeerMove, day: 4)
+    try await model.$allTripIdeas.load()
+    model.saveStop(staleDraft)
+    #expect(try await stop(firstID).bookingOpensForDate == "2030-02-07")
+    try await model.$allTripIdeas.load()
+    let peerMoved = try #require(model.plan.scheduled.first { $0.id == firstID })
+    guard case .moved = model.bookingCheck(for: peerMoved, now: Date(timeIntervalSince1970: 0)) else {
+      Issue.record("A peer move while editing must leave the saved opening flagged")
+      return
+    }
   }
 
   @Test

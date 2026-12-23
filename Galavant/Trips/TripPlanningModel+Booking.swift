@@ -52,6 +52,7 @@ extension TripPlanningModel {
       visitNote: stop.entry.rationaleVisit,
       resolvedRule: bookingRule(for: stop),
       visitDateCaption: visitDateCaption(for: stop),
+      mealDate: stop.entry.dayNumber.flatMap { trip?.localDate(forDay: $0) },
       confirmationNumber: stop.entry.confirmationNumber ?? "",
       bookingURL: stop.entry.bookingURL ?? "",
       partySize: stop.entry.partySize.map(String.init) ?? "")
@@ -116,7 +117,11 @@ extension TripPlanningModel {
     return BookingSuggestion.make(
       status: stop.entry.resolvedBooking(idea: stop.idea).status, kind: stop.idea?.kind,
       mealDate: day.flatMap { trip?.localDate(forDay: $0) }, mealTime: mealTime,
-      dayTimeZone: zone, resolvedRule: bookingRule(for: stop), now: now)
+      dayTimeZone: zone, resolvedRule: bookingRule(for: stop), now: now,
+      allowNonFood: {
+        if case .moved = bookingCheck(for: stop, now: now) { return true }
+        return false
+      }())
   }
 
   func settleBooking(_ item: TripBookingItem, useNew: Bool, now: Date) {

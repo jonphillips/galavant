@@ -180,7 +180,9 @@ extension Trip {
   /// A trip day is read in the same calendar used to advance its start date.
   public func localDate(forDay number: Int, calendar: Calendar = .current) -> LocalDate? {
     guard let startDate, let date = calendar.date(byAdding: .day, value: number - 1, to: startDate) else { return nil }
-    let components = calendar.dateComponents([.year, .month, .day], from: date)
+    var gregorian = Calendar(identifier: .gregorian)
+    gregorian.timeZone = calendar.timeZone
+    let components = gregorian.dateComponents([.year, .month, .day], from: date)
     guard let year = components.year, let month = components.month, let day = components.day else { return nil }
     return LocalDate(year: year, month: month, day: day)
   }
