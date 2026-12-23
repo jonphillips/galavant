@@ -65,7 +65,7 @@ extension TripPlanningModel {
   private func bookingSuggestion(for stop: ResolvedStop, now: Date) -> BookingSuggestion? {
     let day = stop.entry.dayNumber
     let zone = day.flatMap { dayTimeZone(forDay: $0) } ?? .current
-    let date = day.flatMap { trip?.date(forDay: $0) }.map { LocalDate(date: $0, in: zone) }
+    let date = day.flatMap { trip?.localDate(forDay: $0) }
     let mealTime: LocalTime? = {
       guard case let .timed(_, start, _) = stop.entry.schedule else { return nil }
       return LocalTime(iso8601: start)

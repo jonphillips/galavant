@@ -177,6 +177,14 @@ extension Trip {
     return Calendar.current.date(byAdding: .day, value: number - 1, to: startDate)
   }
 
+  /// A trip day is read in the same calendar used to advance its start date.
+  public func localDate(forDay number: Int, calendar: Calendar = .current) -> LocalDate? {
+    guard let startDate, let date = calendar.date(byAdding: .day, value: number - 1, to: startDate) else { return nil }
+    let components = calendar.dateComponents([.year, .month, .day], from: date)
+    guard let year = components.year, let month = components.month, let day = components.day else { return nil }
+    return LocalDate(year: year, month: month, day: day)
+  }
+
   /// The exact inverse of `date(forDay:)`: which day number `pinnedDate` lands on
   /// given `startDate` (docs/trip-time-model.md §4). Day 1 == `startDate`'s
   /// calendar day; whole-day difference, so a pinned reservation keeps its real

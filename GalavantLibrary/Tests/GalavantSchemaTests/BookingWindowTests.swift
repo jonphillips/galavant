@@ -4,6 +4,26 @@ import Testing
 @testable import GalavantSchema
 
 @Suite struct BookingWindowTests {
+  @Test func tripMealDateUsesTheCalendarThatCreatedIt() throws {
+    var eastern = Calendar(identifier: .gregorian)
+    eastern.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+    let now = Date(timeIntervalSince1970: 0)
+    for hour in [0, 23] {
+      let start = try #require(eastern.date(from: DateComponents(year: 2027, month: 2, day: 6, hour: hour)))
+      let trip = Trip(id: UUID(), startDate: start)
+      let meal = try #require(trip.localDate(forDay: 2, calendar: eastern))
+      #expect(meal == LocalDate(year: 2027, month: 2, day: 7))
+      for identifier in ["America/Denver", "Asia/Tokyo"] {
+        let zone = try #require(TimeZone(identifier: identifier))
+        let opening = try #require(BookingWindowRule.daysAhead(30, releaseTime: LocalTime(hour: 9, minute: 0))
+          .opening(forMealOn: meal, mealTime: nil, in: zone, now: now))
+        let components = Calendar(identifier: .gregorian).dateComponents(in: zone, from: opening)
+        #expect(components.year == 2027 && components.month == 1 && components.day == 8 && components.hour == 9)
+      }
+    }
+    #expect(Trip(id: UUID()).localDate(forDay: 1, calendar: eastern) == nil)
+  }
+
   @Test func windowRoundTripsAndMalformedHandoffIsDropped() throws {
     let window = BookingWindow(
       rule: .daysAhead(30, releaseTime: LocalTime(hour: 9, minute: 0)), timeZoneID: "America/Denver",
