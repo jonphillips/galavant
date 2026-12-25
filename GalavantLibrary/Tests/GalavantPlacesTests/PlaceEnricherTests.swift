@@ -877,8 +877,6 @@ import UniformTypeIdentifiers
     }
   }
 
-  // A distinct solid-color 800x600 PNG per URL so the fixture recommender can tell
-  // them apart while meeting the image-ranking minimum.
   nonisolated private static let ratedSiteHTML = """
     <html><head>
     <meta property="og:title" content="Koan">
@@ -886,6 +884,7 @@ import UniformTypeIdentifiers
     <meta property="og:image" content="https://koancph.dk/dining-room.jpg">
     <script type="application/ld+json">{
       "@context": "https://schema.org", "@type": "Restaurant", "name": "Koan", "telephone": "+45 1",
+      "openingHours": "Tu-Sa 17:00-23:00",
       "aggregateRating": { "@type": "AggregateRating", "ratingValue": "4.5", "bestRating": "5", "ratingCount": "12" }
     }</script>
     </head><body></body></html>
@@ -962,6 +961,8 @@ import UniformTypeIdentifiers
           $0.kind = #bind(IdeaKind.stay)
           $0.phone = #bind("edited")
           $0.description = "Edited description"
+          $0.openingHours = #bind("Dinner only")
+          $0.hoursProvenance = #bind(FactProvenance.manual)
         }
         .execute(db)
       }
@@ -978,6 +979,9 @@ import UniformTypeIdentifiers
       #expect(idea?.kind == .stay)
       #expect(idea?.phone == "edited")
       #expect(idea?.description == "Edited description")
+      #expect(idea?.openingHours == "Dinner only")
+      #expect(idea?.hoursProvenance == .manual)
+      #expect(idea?.structuredHours == nil)
     }
   }
 
@@ -1010,6 +1014,8 @@ import UniformTypeIdentifiers
     }
   }
 
+  // A distinct solid-color 800x600 PNG per URL so the fixture recommender can tell
+  // them apart while meeting the image-ranking minimum.
   nonisolated private static func png(for url: URL) -> Data {
     let hash = abs(url.absoluteString.hashValue)
     let red = Double(hash % 255) / 255
