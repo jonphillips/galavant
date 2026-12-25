@@ -208,6 +208,17 @@ public enum CalendarReconciliationFingerprint {
     uuid(from: digest("trip-day-note-v1|\(tripID.uuidString)|\(day)"))
   }
 
+  static func scrapedImageID(ideaID: Idea.ID, sourceURL: String) -> UUID {
+    uuid(from: digest("scraped-image-v1|\(ideaID.uuidString)|\(sourceURL)"))
+  }
+
+  static func sourcedEvaluationID(
+    ideaID: Idea.ID, sourceName: String, kind: EvaluationKind, value: String
+  ) -> UUID {
+    uuid(from: digest(
+      "sourced-evaluation-v1|\(ideaID.uuidString)|\(sourceName.lowercased())|\(kind.rawValue)|\(value.lowercased())"))
+  }
+
   static func planRepairID(
     tripID: Trip.ID,
     sourceFingerprint: String,

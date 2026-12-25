@@ -30,7 +30,7 @@ final class CalendarReconciliationModel {
   @ObservationIgnored @Dependency(\.calendarReconciliationHistoryStore) private var historyStore
   @ObservationIgnored @Dependency(\.defaultDatabase) var database
   @ObservationIgnored @Dependency(\.date.now) private var now
-  @ObservationIgnored @Dependency(\.uuid) private var uuid
+  @ObservationIgnored @Dependency(\.uuid) var uuid
   @ObservationIgnored @FetchAll(CalendarReconciliationLedgerEntry.all) private var allLedgerEntries
   @ObservationIgnored @FetchAll(CalendarTripConstraint.all) private var allCalendarConstraints
   @ObservationIgnored @FetchAll(CalendarIgnoredEvent.all) private var allIgnoredEvents
