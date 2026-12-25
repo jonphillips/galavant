@@ -4,6 +4,15 @@ import SQLiteData
 extension IdeaEvaluation {
   // MARK: - Write ops (ADR-0015)
 
+  /// The record ID of a judgment read off a source, derived from the idea and what the
+  /// source said, so two devices reading the same page write one CloudKit record.
+  public static func sourcedID(
+    ideaID: Idea.ID, sourceName: String, kind: EvaluationKind, value: String
+  ) -> UUID {
+    CalendarReconciliationFingerprint.sourcedEvaluationID(
+      ideaID: ideaID, sourceName: sourceName, kind: kind, value: value)
+  }
+
   /// Record a source's judgment about an idea. `recordedAt` stamps the moment of
   /// capture; `evaluationDate` is when the *source* made the judgment (e.g. a 2018
   /// Harper review). Returns the new evaluation's id.
@@ -23,9 +32,9 @@ extension IdeaEvaluation {
     staleness: EvaluationStaleness = .unknown,
     sourceURL: String? = nil,
     summary: String? = nil,
+    id: IdeaEvaluation.ID = UUID(),
     in db: Database
   ) throws -> IdeaEvaluation.ID {
-    let id = UUID()
     try IdeaEvaluation.insert {
       IdeaEvaluation.Draft(
         IdeaEvaluation(

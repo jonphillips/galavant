@@ -50,12 +50,19 @@ public struct ImageAsset: Identifiable, Equatable, Sendable {
 }
 
 extension ImageAsset {
+  /// The record ID of an image that came from a URL, derived from the idea and that URL
+  /// so two devices storing the same scraped photo write one CloudKit record.
+  public static func id(ideaID: Idea.ID, sourceURL: String) -> UUID {
+    CalendarReconciliationFingerprint.scrapedImageID(ideaID: ideaID, sourceURL: sourceURL)
+  }
+
   /// Store an image for an idea, idempotent on `(ideaID, sourceURL)`: a second
   /// store of the same scraped URL updates the existing row's bytes rather than
   /// duplicating (so re-enrichment is safe to re-run). When `sourceURL` is nil
   /// (e.g. a Photos pick) every call inserts. The first image stored for an idea
   /// becomes its header unless one is already set; `asHeader` forces it. Filtered/
-  /// ranked in Swift — an idea carries a handful of images.
+  /// ranked in Swift — an idea carries a handful of images. A new row's ID is derived
+  /// from `sourceURL`; `id` is used only for an image without one.
   @discardableResult
   public static func store(
     ideaID: Idea.ID,
@@ -81,6 +88,7 @@ extension ImageAsset {
       return try ImageAsset.find(match.id).fetchOne(db) ?? match
     }
 
+    let id = sourceURL.map { Self.id(ideaID: ideaID, sourceURL: $0) } ?? id
     let makeHeader = asHeader || !existing.contains { $0.isHeader }
     let rank = (existing.map(\.sortRank).max() ?? -1) + 1
     try ImageAsset.insert {

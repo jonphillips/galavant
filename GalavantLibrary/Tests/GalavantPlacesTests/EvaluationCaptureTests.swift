@@ -139,6 +139,33 @@ struct EvaluationCaptureTests {
     }
   }
 
+  @Test("Reading a page again leaves a rating that was since corrected")
+  func rereadingKeepsACorrectedRating() async throws {
+    let stamp = Date(timeIntervalSince1970: 1_780_000_000)
+    let ideaID = UUID()
+    var bootstrapped = DependencyValues()
+    try bootstrapped.bootstrapDatabase()
+    let parsed = ParsedEvaluation(
+      sourceName: "Critic", kind: .numericScore, valueText: "90", display: "90")
+    let displays = try await bootstrapped.defaultDatabase.write { db -> [String] in
+      let party = try TravelParty.ensureDefault(in: db)
+      func read() throws -> Int {
+        try IdeaEvaluation.record(
+          [DetectedEvaluation(id: UUID(), parsed: parsed, confidence: .official)],
+          ideaID: ideaID, travelPartyID: party.id, asOf: stamp, in: db)
+      }
+      _ = try read()
+      try IdeaEvaluation.all.update {
+        $0.nativeValueText = "95"
+        $0.nativeDisplay = "95"
+      }
+      .execute(db)
+      #expect(try read() == 0)
+      return try IdeaEvaluation.all.fetchAll(db).map(\.nativeDisplay)
+    }
+    #expect(displays == ["95"])
+  }
+
   // MARK: - Pure mapping
 
   @Test("Staleness derives from the guide year relative to now")

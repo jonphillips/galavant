@@ -3,74 +3,6 @@ import GalavantPlaces
 import GalavantSchema
 
 extension CalendarReconciliationModel {
-  private struct PromotionPayload: Sendable {
-    let id: Idea.ID
-    let name: String
-    let description: String
-    let notes: String
-    let kind: IdeaKind?
-    let regionName: String?
-    let address: String?
-    let phone: String?
-    let latitude: Double?
-    let longitude: Double?
-    let url: String
-    let visited: Bool
-    let openingHours: String?
-    let hoursProvenance: FactProvenance?
-    let hoursVerifiedAt: Date?
-    let structuredHours: String?
-    let enrichedAt: Date?
-    let mapItemIdentifier: String?
-    let travelPartyID: TravelParty.ID?
-
-    init(draft: Idea.Draft) {
-      id = draft.id ?? UUID()
-      name = draft.name
-      description = draft.description
-      notes = draft.notes
-      kind = draft.kind
-      regionName = draft.regionName
-      address = draft.address
-      phone = draft.phone
-      latitude = draft.latitude
-      longitude = draft.longitude
-      url = draft.url
-      visited = draft.visited
-      openingHours = draft.openingHours
-      hoursProvenance = draft.hoursProvenance
-      hoursVerifiedAt = draft.hoursVerifiedAt
-      structuredHours = draft.structuredHours
-      enrichedAt = draft.enrichedAt
-      mapItemIdentifier = draft.mapItemIdentifier
-      travelPartyID = draft.travelPartyID
-    }
-
-    var draft: Idea.Draft {
-      Idea.Draft(
-        Idea(
-          id: id,
-          name: name,
-          description: description,
-          notes: notes,
-          kind: kind,
-          regionName: regionName,
-          address: address,
-          phone: phone,
-          latitude: latitude,
-          longitude: longitude,
-          url: url,
-          visited: visited,
-          openingHours: openingHours,
-          hoursProvenance: hoursProvenance,
-          hoursVerifiedAt: hoursVerifiedAt,
-          structuredHours: structuredHours,
-          enrichedAt: enrichedAt,
-          mapItemIdentifier: mapItemIdentifier,
-          travelPartyID: travelPartyID))
-    }
-  }
-
   private enum PromotionError: LocalizedError {
     case missingPlaceIdentity
     case missingCalendar
@@ -113,12 +45,10 @@ extension CalendarReconciliationModel {
         candidate.input.event.hasStableLocalIdentity
       else { throw PromotionError.missingCandidate }
 
-      let draft = PromotionPayload(draft: await MapPlaceCapture().draft(for: place))
+      let newIdeaID = uuid()
       let stopID = try await database.write { db in
-        let ideaID = try Idea.save(draft.draft, tagNames: [], in: db)
-        let stop = try TripIdea.pull(ideaID: ideaID, into: trip.id, in: db)
-        try TripIdea.schedule(.day(constraint.dayNumber), stopID: stop.id, in: db)
-        return stop.id
+        try TripIdea.add(
+          place, newIdeaID: newIdeaID, toDay: constraint.dayNumber, of: trip.id, in: db)
       }
       let updatedPlan = try await planAfterPromoting(
         stopID: stopID, tripID: trip.id, base: plan)

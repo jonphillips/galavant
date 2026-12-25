@@ -877,6 +877,143 @@ import UniformTypeIdentifiers
     }
   }
 
+  nonisolated private static let ratedSiteHTML = """
+    <html><head>
+    <meta property="og:title" content="Koan">
+    <meta property="og:image" content="https://koancph.dk/exterior.jpg">
+    <meta property="og:image" content="https://koancph.dk/dining-room.jpg">
+    <script type="application/ld+json">{
+      "@context": "https://schema.org", "@type": "Restaurant", "name": "Koan", "telephone": "+45 1",
+      "openingHours": "Tu-Sa 17:00-23:00",
+      "aggregateRating": { "@type": "AggregateRating", "ratingValue": "4.5", "bestRating": "5", "ratingCount": "12" }
+    }</script>
+    </head><body></body></html>
+    """
+
+  /// Run `operation` against its own database, as one device. `duringFetch` runs
+  /// while the enricher is waiting for the page.
+  private func onDevice<T: Sendable>(
+    duringFetch: @escaping @Sendable (any DatabaseWriter) async -> Void = { _ in },
+    _ operation: @MainActor (any DatabaseWriter) async throws -> T
+  ) async throws -> T {
+    var bootstrapped = DependencyValues()
+    try bootstrapped.bootstrapDatabase()
+    let database = bootstrapped.defaultDatabase
+    return try await withDependencies {
+      $0.defaultDatabase = database
+      $0.uuid = UUIDGenerator { UUID() }
+      $0.date = .constant(Date(timeIntervalSince1970: 1_700_000_000))
+      $0.pageFetcher = PageFetcher { url in
+        await duringFetch(database)
+        return fetchedDocument(Self.ratedSiteHTML, at: url)
+      }
+      $0.imageFetcher = ImageFetcher { url in Self.png(for: url) }
+      $0.imageRecommender = .testValue
+    } operation: {
+      try await operation(database)
+    }
+  }
+
+  @Test("Two devices enriching one idea write the same photo and rating records")
+  func enrichingOnTwoDevicesKeepsOneOfEachPhotoAndRating() async throws {
+    let partyID = UUID()
+    let ideaID = UUID()
+    func enrich(_ database: any DatabaseWriter) async throws -> ([ImageAsset], [IdeaEvaluation]) {
+      try await database.write { db in
+        try TravelParty.insert { TravelParty.Draft(TravelParty(id: partyID)) }.execute(db)
+        try Idea.insert {
+          Idea.Draft(id: ideaID, name: "Koan", url: "https://koancph.dk", travelPartyID: partyID)
+        }
+        .execute(db)
+      }
+      await PlaceEnricher().enrichIfNeeded(ideaID: ideaID)
+      return try await database.read { db in
+        try (ImageAsset.all.fetchAll(db), IdeaEvaluation.all.fetchAll(db))
+      }
+    }
+    let phone = try await onDevice { try await enrich($0) }
+    try await onDevice { database in
+      _ = try await enrich(database)
+      // The phone's rows arrive: sync unions them by primary key.
+      try await database.write { db in
+        for image in phone.0 { try ImageAsset.upsert { ImageAsset.Draft(image) }.execute(db) }
+        for evaluation in phone.1 {
+          try IdeaEvaluation.upsert { IdeaEvaluation.Draft(evaluation) }.execute(db)
+        }
+      }
+      let (images, evaluations) = try await database.read { db in
+        try (ImageAsset.images(forIdea: ideaID, in: db), IdeaEvaluation.all.fetchAll(db))
+      }
+      #expect(phone.0.count == 2)
+      #expect(phone.1.count == 1)
+      #expect(images.count == 2, "photos: \(images.compactMap(\.sourceURL))")
+      #expect(images.filter(\.isHeader).count == 1)
+      #expect(evaluations.count == 1, "ratings: \(evaluations.map(\.nativeDisplay))")
+    }
+  }
+
+  @Test("An edit made while the page was loading survives enrichment")
+  func enrichmentKeepsAnEditMadeWhileItWasFetching() async throws {
+    let ideaID = UUID()
+    try await onDevice(duringFetch: { database in
+      try? await database.write { db in
+        try Idea.find(ideaID).update {
+          $0.kind = #bind(IdeaKind.stay)
+          $0.phone = #bind("edited")
+          $0.description = "Edited description"
+          $0.openingHours = #bind("Dinner only")
+          $0.hoursProvenance = #bind(FactProvenance.manual)
+        }
+        .execute(db)
+      }
+    }) { database in
+      try await database.write { db in
+        let party = try TravelParty.ensureDefault(in: db)
+        try Idea.insert {
+          Idea.Draft(id: ideaID, name: "Koan", url: "https://koancph.dk", travelPartyID: party.id)
+        }
+        .execute(db)
+      }
+      await PlaceEnricher().enrichIfNeeded(ideaID: ideaID)
+      let idea = try await database.read { db in try Idea.find(ideaID).fetchOne(db) }
+      #expect(idea?.kind == .stay)
+      #expect(idea?.phone == "edited")
+      #expect(idea?.description == "Edited description")
+      #expect(idea?.openingHours == "Dinner only")
+      #expect(idea?.hoursProvenance == .manual)
+      #expect(idea?.structuredHours == nil)
+    }
+  }
+
+  @Test("Enrichment writes nothing when another device finished during the fetch")
+  func enrichmentStandsDownWhenAnotherDeviceFinishedFirst() async throws {
+    let ideaID = UUID()
+    let theirStamp = Date(timeIntervalSince1970: 1_600_000_000)
+    try await onDevice(duringFetch: { database in
+      try? await database.write { db in
+        try Idea.find(ideaID).update { $0.enrichedAt = #bind(theirStamp) }.execute(db)
+      }
+    }) { database in
+      try await database.write { db in
+        let party = try TravelParty.ensureDefault(in: db)
+        try Idea.insert {
+          Idea.Draft(id: ideaID, name: "Koan", url: "https://koancph.dk", travelPartyID: party.id)
+        }
+        .execute(db)
+      }
+      await PlaceEnricher().enrichIfNeeded(ideaID: ideaID)
+      let (idea, images, ratings) = try await database.read { db in
+        try (
+          Idea.find(ideaID).fetchOne(db), ImageAsset.all.fetchCount(db),
+          IdeaEvaluation.all.fetchCount(db))
+      }
+      #expect(idea?.enrichedAt == theirStamp)
+      #expect(idea?.phone == nil)
+      #expect(images == 0)
+      #expect(ratings == 0)
+    }
+  }
+
   // A distinct solid-color 800x600 PNG per URL so the fixture recommender can tell
   // them apart while meeting the image-ranking minimum.
   nonisolated private static func png(for url: URL) -> Data {

@@ -3,6 +3,12 @@
 History, newest first. The PR that completes a dispatch adds its entry naming its branch
 (jon-platform ADR-0005 D5). No dispatch reads this file.
 
+## 2026-12-24 — Saved places keep their details (`effort/saved-places-keep-details`)
+
+- **Result:** Putting a calendar event's place on a day keeps the saved idea's tags and booking window. Enrichment reads the idea again before writing, so edits made during the fetch stand, and scraped photos and ratings have derived IDs so two devices write one record. Existing duplicates are not cleaned up.
+- **Verification:** Ran against 3c7d8a7 (pushed to origin/effort/saved-places-keep-details). Passed: scripts/app-tests; xcodebuild test -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile -only-testing:GalavantTests; scripts/check-drift.sh; xcodebuild build-for-testing -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO; swift test --package-path GalavantMCP; swift test --package-path GalavantLibrary; swiftlint lint --strict. Failed: none.
+- **Waits:** no Codex transcript for this branch
+
 ## 2026-12-23 — A booking date follows its meal (`effort/booking-date-follows-the-meal`)
 
 - **Result:** Booking openings remember the meal date, flag moved dates, and offer shared actions on the stop card and To Book. A deterministic note parser offers unsourced rules for review.

@@ -68,26 +68,12 @@ public final class PlaceEnricher {
 
     // Source judgments the parse/merge surfaced (the guide ★★★, an embedded aggregate
     // rating) become `IdeaEvaluation`s — deterministic recognizers, so `.official`.
-    // Needs the owning party; idempotent on (source, kind, value), ADR-0019 §3.
-    let detections =
-      idea.travelPartyID == nil
-      ? []
-      : page.evaluations.map { DetectedEvaluation(id: uuid(), parsed: $0, confidence: .official) }
+    // Idempotent on (source, kind, value), ADR-0019 §3.
+    let detections = page.evaluations.map {
+      DetectedEvaluation(id: uuid(), parsed: $0, confidence: .official)
+    }
 
     let images = await rankedImages(page.imageURLs)
-
-    // Backfill only fields the capture left blank (confirm-and-tweak — never clobber
-    // a fact the user or the original capture already established). Pre-resolved to
-    // final values so the update is straight assignment (a no-op where already set).
-    // The page descriptor backfills `description` (a fact), not `notes` — notes is the
-    // user's own space (ADR-0026), never touched by enrichment.
-    let description = idea.description.isEmpty
-      ? (TextCleaning.demarketed(page.summary) ?? idea.description) : idea.description
-    let regionName = idea.regionName ?? page.address.locality ?? page.address.region
-    let phone = idea.phone ?? page.phone
-    let pageAddress = page.address.oneLine
-    let address = idea.address ?? (pageAddress.isEmpty ? nil : pageAddress)
-    let kind = idea.kind ?? IdeaKind(schemaOrgTypes: page.schemaTypes)
 
     // Hours are fill-blanks-only and frozen by a `.manual` stamp (ADR-0016/0029): the
     // free-form string and structured hours share one `hoursProvenance`, so a manual
@@ -100,38 +86,73 @@ public final class PlaceEnricher {
     let resolvedStructured =
       idea.structuredHours == nil && !hoursAreManual
       ? await structuredHoursIfAbsent(page: page) : nil
-    let stamp = now.now
-
+    let results = FetchResults(
+      page: page, detections: detections, images: images, hours: resolvedHours,
+      structuredHours: resolvedStructured, stamp: now.now)
     try? await database.write { db -> Void in
-      try Idea.find(ideaID)
-        .update {
-          $0.description = #bind(description)
-          $0.regionName = #bind(regionName)
-          $0.phone = #bind(phone)
-          $0.address = #bind(address)
-          $0.kind = #bind(kind)
-          $0.enrichedAt = #bind(stamp)
-        }
-        .execute(db)
-      if let resolvedHours {
-        try Idea.setOpeningHours(
-          ideaID: ideaID, hours: resolvedHours, provenance: .official,
-          verifiedAt: stamp, in: db
-        )
-      }
-      if let resolvedStructured {
-        try Idea.setStructuredHours(
-          ideaID: ideaID, hours: resolvedStructured, provenance: .official,
-          verifiedAt: stamp, in: db
-        )
-      }
-      if let travelPartyID = idea.travelPartyID, !detections.isEmpty {
-        try IdeaEvaluation.record(
-          detections, ideaID: ideaID, travelPartyID: travelPartyID, asOf: stamp, in: db
-        )
-      }
-      try storeRankedImages(images, forIdea: ideaID, in: db)
+      try store(results, forIdea: ideaID, in: db)
     }
+  }
+
+  /// What one enrichment hop brought back from the network, waiting to be written.
+  private struct FetchResults: Sendable {
+    var page: ParsedPage
+    var detections: [DetectedEvaluation]
+    var images: [RankedImage]
+    var hours: String?
+    var structuredHours: WeeklyHours?
+    var stamp: Date
+  }
+
+  /// Fill the idea's blanks from `results`. The idea is read again here because the
+  /// fetch took seconds, in which the user may have edited it or another device's
+  /// enrichment may have synced in; the latter leaves nothing to do.
+  nonisolated private func store(
+    _ results: FetchResults, forIdea ideaID: Idea.ID, in db: Database
+  ) throws {
+    guard let current = try Idea.find(ideaID).fetchOne(db), current.enrichedAt == nil
+    else { return }
+    let page = results.page
+    let stamp = results.stamp
+
+    // Backfill only fields left blank (confirm-and-tweak — never clobber a fact the
+    // user or the original capture already established). Pre-resolved to final
+    // values so the update is straight assignment (a no-op where already set). The
+    // page descriptor backfills `description` (a fact), not `notes` — notes is the
+    // user's own space (ADR-0026), never touched by enrichment.
+    let description = current.description.isEmpty
+      ? (TextCleaning.demarketed(page.summary) ?? current.description) : current.description
+    let regionName = current.regionName ?? page.address.locality ?? page.address.region
+    let phone = current.phone ?? page.phone
+    let pageAddress = page.address.oneLine
+    let address = current.address ?? (pageAddress.isEmpty ? nil : pageAddress)
+    let kind = current.kind ?? IdeaKind(schemaOrgTypes: page.schemaTypes)
+
+    try Idea.find(ideaID)
+      .update {
+        $0.description = #bind(description)
+        $0.regionName = #bind(regionName)
+        $0.phone = #bind(phone)
+        $0.address = #bind(address)
+        $0.kind = #bind(kind)
+        $0.enrichedAt = #bind(stamp)
+      }
+      .execute(db)
+    if let hours = results.hours, current.openingHours == nil, current.hoursProvenance != .manual {
+      try Idea.setOpeningHours(
+        ideaID: ideaID, hours: hours, provenance: .official, verifiedAt: stamp, in: db)
+    }
+    if let hours = results.structuredHours, current.structuredHours == nil,
+      current.hoursProvenance != .manual
+    {
+      try Idea.setStructuredHours(
+        ideaID: ideaID, hours: hours, provenance: .official, verifiedAt: stamp, in: db)
+    }
+    if let travelPartyID = current.travelPartyID, !results.detections.isEmpty {
+      try IdeaEvaluation.record(
+        results.detections, ideaID: ideaID, travelPartyID: travelPartyID, asOf: stamp, in: db)
+    }
+    try storeRankedImages(results.images, forIdea: ideaID, in: db)
   }
 
   /// Re-fetch and replace/augment an idea's scraped image gallery on explicit user

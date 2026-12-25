@@ -81,7 +81,37 @@ import Testing
     }
   }
 
-  private static let place = Place(
+  @Test func puttingASavedPlaceOnADayKeepsItsTagsAndBookingWindow() async throws {
+    let ideaID = UUID(uuidString: "00000000-0000-0000-0000-0000000000A1")!
+    try await withDependencies {
+      try $0.bootstrapDatabase()
+      $0.uuid = .incrementing
+    } operation: {
+      @Dependency(\.defaultDatabase) var database
+      let (idea, tags, stop) = try await database.write { db in
+        let trip = try Trip.create(name: "Trip", lengthInDays: 3, in: db)
+        try Idea.save(
+          Idea.Draft(
+            id: ideaID, name: "Noma", bookingWindow: "invented window",
+            mapItemIdentifier: "map-item-noma"),
+          tagNames: ["Michelin", "date night"], in: db)
+        let stopID = try TripIdea.add(Self.place, newIdeaID: UUID(), toDay: 2, of: trip.id, in: db)
+        return (
+          try Idea.find(ideaID).fetchOne(db),
+          try IdeaTag.where { $0.ideaID.eq(ideaID) }.fetchCount(db),
+          try TripIdea.find(stopID).fetchOne(db)
+        )
+      }
+
+      #expect(tags == 2)
+      expectNoDifference(idea?.bookingWindow, "invented window")
+      expectNoDifference(idea?.address, "Refshalevej 96, Copenhagen")
+      expectNoDifference(stop?.ideaID, ideaID)
+      expectNoDifference(stop?.dayNumber, 2)
+    }
+  }
+
+  nonisolated private static let place = Place(
     id: UUID(uuidString: "00000000-0000-0000-0000-0000000000B2")!,
     name: "Noma",
     latitude: 55.6839,

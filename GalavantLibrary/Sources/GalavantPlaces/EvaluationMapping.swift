@@ -123,7 +123,12 @@ extension IdeaEvaluation {
     asOf now: Date,
     in db: Database
   ) throws -> IdeaEvaluation.ID {
-    try create(
+    let id = sourcedID(
+      ideaID: ideaID, sourceName: parsed.sourceName, kind: kind(from: parsed.kind),
+      value: parsed.valueText)
+    // The row may since have been corrected by hand; inserting again would replace it.
+    guard try IdeaEvaluation.find(id).fetchOne(db) == nil else { return id }
+    return try create(
       travelPartyID: travelPartyID,
       ideaID: ideaID,
       sourceName: parsed.sourceName,
@@ -137,6 +142,7 @@ extension IdeaEvaluation {
       confidence: confidence,
       staleness: staleness(guideYear: parsed.guideYear, evaluationDate: parsed.evaluationDate, asOf: now),
       sourceURL: parsed.sourceURL,
+      id: id,
       in: db
     )
   }
@@ -166,6 +172,7 @@ extension IdeaEvaluation {
         EvaluationKey(source: $0.sourceName, kind: $0.kind, value: $0.nativeValueText)
       }
     )
+    let existingIDs = Set(existing.map(\.id))
     var recorded = 0
     for detected in detections {
       let key = EvaluationKey(
@@ -173,7 +180,10 @@ extension IdeaEvaluation {
         kind: kind(from: detected.parsed.kind),
         value: detected.parsed.valueText
       )
-      guard seen.insert(key).inserted else { continue }
+      let id = sourcedID(
+        ideaID: ideaID, sourceName: detected.parsed.sourceName,
+        kind: kind(from: detected.parsed.kind), value: detected.parsed.valueText)
+      guard seen.insert(key).inserted, !existingIDs.contains(id) else { continue }
       try record(
         detected.parsed, ideaID: ideaID, travelPartyID: travelPartyID,
         confidence: detected.confidence, asOf: now, in: db
