@@ -432,4 +432,29 @@ struct TwoDeviceSyncTests {
     #expect(count == 0)
   }
 
+  @Test func removingRenamedTagPreservesNewTagWithOldName() async throws {
+    let w = try await Self.makeWorld()
+    let original = try await w.ipad.database.write { db in
+      let tag = try Tag.findOrCreate(named: "Patio", in: db)
+      try IdeaTag.add(tagID: tag.id, to: w.idea.id, in: db)
+      return tag
+    }
+    try await Self.sync(w.ipad, w.phone)
+    let replacement = try await w.phone.database.write { db in
+      _ = try Tag.rename(original.id, to: "Terrace", in: db)
+      let tag = try Tag.findOrCreate(named: "Patio", in: db)
+      try IdeaTag.add(tagID: tag.id, to: w.idea.id, in: db)
+      return tag
+    }
+    try await Self.sync(w.ipad, w.phone)
+    try await w.ipad.database.write { db in
+      try Idea.save(Idea.Draft(w.idea), tagNames: [], opened: Idea.Draft(w.idea),
+        openedTagNames: ["Patio"], openedTagIDs: ["Patio": [original.id]], in: db)
+    }
+    let ids = try await w.ipad.database.read { db in
+      try IdeaTag.where { $0.ideaID.eq(w.idea.id) }.fetchAll(db).map(\.tagID)
+    }
+    #expect(Set(ids) == [replacement.id])
+  }
+
 }

@@ -58,9 +58,19 @@ extension Idea {
       let removedNames = openedNames.subtracting(selectedNames)
       var removed = Set(openedTagIDs.filter { removedNames.contains(Tag.selectionKey($0.key)) }
         .values.flatMap { $0 }.map { mapping[$0] ?? $0 })
+      var namesToRemove = removedNames
+      for (name, ids) in openedTagIDs where removedNames.contains(Tag.selectionKey(name)) {
+        for id in ids {
+          if let tag = try Tag.find(mapping[id] ?? id).fetchOne(db),
+            Tag.selectionKey(tag.name) != Tag.selectionKey(name)
+          {
+            namesToRemove.remove(Tag.selectionKey(name))
+          }
+        }
+      }
       let linkedIDs = try IdeaTag.where { $0.ideaID.eq(ideaID) }.fetchAll(db).map(\.tagID)
       for id in linkedIDs {
-        if let tag = try Tag.find(id).fetchOne(db), removedNames.contains(Tag.selectionKey(tag.name)) {
+        if let tag = try Tag.find(id).fetchOne(db), namesToRemove.contains(Tag.selectionKey(tag.name)) {
           removed.insert(id)
         }
       }
