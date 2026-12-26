@@ -188,7 +188,7 @@ struct TripSketchSheet: View {
           set: { newRegionID in
             let previous = sketch
               sketch.assign(newRegionID, toDays: day...day)
-            model.persistSketch(sketch, replacing: previous)
+            model.persistSketch(sketch, replacing: previous, assigning: day...day)
           })
       ) {
         Text("None").tag(MapRegion.ID?.none)
@@ -330,7 +330,7 @@ private struct RangeAssignView: View {
         Button("Assign") {
           let previous = sketch
           sketch.assign(regionID, toDays: fromDay...toDay)
-          model.persistSketch(sketch, replacing: previous)
+          model.persistSketch(sketch, replacing: previous, assigning: fromDay...toDay)
           dismiss()
         }
       }

@@ -512,6 +512,8 @@ struct TwoDeviceSyncTests {
     }
     let ipad = try await rows(w.ipad)
     let phone = try await rows(w.phone)
+    #expect(ipad.count == 1)
+    #expect(phone.count == 1)
     #expect(Set(ipad.map(\.id)) == Set(phone.map(\.id)), "fully synced: same rows on both")
     #expect(shown(ipad).header == shown(phone).header, "the two devices show different regions for day 1")
     #expect(shown(ipad).header == shown(ipad).sketch, "itinerary and Shape Trip disagree on one device")
@@ -563,8 +565,15 @@ struct TwoDeviceSyncTests {
       }
     }
     try await Self.at(40) { try await Self.sync(w.ipad, w.phone) }
+    for device in [w.ipad, w.phone] {
+      let rows = try await device.database.read { db in
+        try RegionImage.where { $0.regionID.eq(regionID) }.fetchAll(db)
+      }
+      #expect(rows.count == 1)
+    }
     let ipad = try await w.ipad.database.read { db in try RegionImage.image(forRegion: regionID, in: db)?.sourceURL }
     let phone = try await w.phone.database.read { db in try RegionImage.image(forRegion: regionID, in: db)?.sourceURL }
+    #expect(ipad != nil)
     #expect(ipad == phone)
   }
 

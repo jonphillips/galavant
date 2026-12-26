@@ -34,7 +34,7 @@ extension TripPlanningModel {
   }
 
   /// Apply the days edited in the sketch to the current stored layout.
-  func persistSketch(_ sketch: TripSketch, replacing previous: TripSketch) {
+  func persistSketch(_ sketch: TripSketch, replacing previous: TripSketch, assigning days: ClosedRange<Int>? = nil) {
     let tripID = tripID
     let length = sketch.lengthInDays
     let before = previous.assignments()
@@ -49,6 +49,9 @@ extension TripPlanningModel {
           .map { ($0.dayNumber, $0.regionID) })
         for day in Set(before.keys).union(after.keys) where before[day] != after[day] {
           current[day] = after[day]
+        }
+        if let days {
+          for day in days { current[day] = after[day] }
         }
         if length < previous.lengthInDays {
           current = current.filter { $0.key <= length }

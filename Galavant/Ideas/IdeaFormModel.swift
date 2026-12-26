@@ -69,6 +69,12 @@ final class IdeaFormModel {
   /// any existing manual rating so the picker reflects what's set.
   var manualRating: MichelinDistinction = .none
   private var openedManualRating: MichelinDistinction = .none
+  private var pickedManualRating = false
+
+  func pickManualRating(_ rating: MichelinDistinction) {
+    manualRating = rating
+    pickedManualRating = true
+  }
 
   enum HoursRefreshConfirmation: String, Equatable, Identifiable {
     case replaceManual
@@ -214,12 +220,13 @@ final class IdeaFormModel {
   /// Persist only a picker change, preserving edits made elsewhere while the form was open.
   func applyManualRating(ideaID: Idea.ID) async {
     let rating = manualRating
-    guard rating != openedManualRating else { return }
+    guard pickedManualRating, rating != openedManualRating else { return }
     await withErrorReporting {
       try await database.write { db in
         try IdeaEvaluation.setManualMichelin(rating, for: ideaID, in: db)
       }
       openedManualRating = rating
+      pickedManualRating = false
     }
   }
 

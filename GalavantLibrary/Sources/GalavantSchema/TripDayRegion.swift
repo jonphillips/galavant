@@ -53,6 +53,7 @@ extension TripDayRegion {
     _ assignments: [Int: MapRegion.ID], forTrip tripID: Trip.ID, in db: Database
   ) throws {
     let rows = try Self.where { $0.tripID.eq(tripID) }.fetchAll(db)
+    let occupiedIDs = Set(try Self.all.fetchAll(db).map(\.id))
     let converged = rows.convergingByKey(\.dayNumber)
     for loser in converged.losers {
       try Self.find(loser.id).delete().execute(db)
@@ -71,7 +72,7 @@ extension TripDayRegion {
       guard let regionID = assignments[day] else { continue }
       let derived = CalendarReconciliationFingerprint.dayRegionID(tripID: tripID, day: day)
       // Older builds could move an assignment while retaining its original ID.
-      let id = try Self.find(derived).fetchOne(db) == nil ? derived : UUID()
+      let id = occupiedIDs.contains(derived) ? UUID() : derived
       try Self.insert {
         Self.Draft(Self(id: id, tripID: tripID, dayNumber: day, regionID: regionID))
       }.execute(db)

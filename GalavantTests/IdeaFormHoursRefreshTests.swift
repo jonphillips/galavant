@@ -128,4 +128,22 @@ struct IdeaFormHoursRefreshTests {
       #expect(after.hoursProvenance == .official)
     }
   }
+  @Test @MainActor
+  func changingKindWithoutPickingARatingPreservesManualMichelin() async throws {
+    let idea = try await database.write { db in
+      let party = try TravelParty.ensureDefault(in: db)
+      let idea = Idea(id: UUID(), name: "Bistro", travelPartyID: party.id)
+      try Idea.insert { Idea.Draft(idea) }.execute(db)
+      try IdeaEvaluation.setManualMichelin(.bibGourmand, for: idea.id, in: db)
+      return idea
+    }
+    let model = IdeaFormModel(draft: Idea.Draft(idea))
+    await model.task()
+    #expect(model.manualRating == .bibGourmand)
+    model.ratingKindChanged(to: .stay)
+    await model.applyManualRating(ideaID: idea.id)
+    let rows = try await database.read { db in try IdeaEvaluation.manualMichelinRows(for: idea.id, in: db) }
+    #expect(rows.first.flatMap(MichelinDistinction.init(evaluation:)) == .bibGourmand)
+  }
+
 }

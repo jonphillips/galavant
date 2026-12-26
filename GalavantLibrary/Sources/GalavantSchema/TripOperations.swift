@@ -251,7 +251,7 @@ extension TripIdea {
       .fetchAll(db).convergingByKey { _ in true }.survivors.first
     if let existing {
       guard existing.status == .declined else { return existing }
-      try setStatus(status, ideaID: ideaID, tripID: tripID, in: db)
+      try setStatus(status, existing: existing, in: db)
       return try TripIdea.find(existing.id).fetchOne(db) ?? existing
     }
     let derived = CalendarReconciliationFingerprint.pulledIdeaID(tripID: tripID, ideaID: ideaID)
@@ -309,9 +309,13 @@ extension TripIdea {
       .where { $0.tripID.eq(tripID) && $0.ideaID.eq(ideaID) }
       .fetchOne(db)
     guard let existing else { return }
+    try setStatus(status, existing: existing, in: db)
+  }
+
+  private static func setStatus(_ status: TripIdeaStatus, existing: TripIdea, in db: Database) throws {
     var rank = existing.shortlistRank
     if status.isOnShortlist, !existing.status.isOnShortlist {
-      rank = try nextShortlistRank(tripID: tripID, in: db)
+      rank = try nextShortlistRank(tripID: existing.tripID, in: db)
     }
     try TripIdea.find(existing.id)
       .update {
