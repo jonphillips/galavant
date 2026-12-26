@@ -135,6 +135,16 @@ import Testing
         let placed = try TripIdea.add(
           Self.place, newIdeaID: UUID(), toDay: 4, of: trip.id, in: db)
         #expect(placed == pending.id)
+        #expect(try TripIdea.find(placed).fetchOne(db)?.dayNumber == 4)
+        #expect(try TripIdea.find(placed).fetchOne(db)?.status == .scheduled)
+        var inactive = TripIdea(id: UUID(), tripID: trip.id, ideaID: ideaID, status: .scheduled)
+        inactive.apply(.day(3))
+        inactive.alternativeGroupID = UUID()
+        inactive.isActive = false
+        try TripIdea.insert { TripIdea.Draft(inactive) }.execute(db)
+        let visible = try TripIdea.add(Self.place, newIdeaID: UUID(), toDay: 3, of: trip.id, in: db)
+        #expect(visible != inactive.id)
+        #expect(try TripIdea.find(visible).fetchOne(db)?.dayNumber == 3)
       }
     }
   }

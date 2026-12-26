@@ -43,7 +43,9 @@ struct SettingsScreen: View {
 
   private var travelPartySharingSection: some View {
     Section {
-      if model.sharingAccess == .owner {
+      if model.sharingAccess == .checking {
+        ProgressView("Checking sharing…")
+      } else if model.sharingAccess == .owner {
         Button {
           Task { await model.shareTravelPartyButtonTapped() }
         } label: {

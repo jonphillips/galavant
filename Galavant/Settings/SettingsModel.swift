@@ -15,7 +15,7 @@ final class SettingsModel {
   var sharedRecord: SharedRecord?
   var travelPartyID: TravelParty.ID?
   var sharedTasteSummary = "Not set"
-  var sharingAccess: TravelPartySharingAccess = .owner
+  var sharingAccess: TravelPartySharingAccess = .checking
 
   @ObservationIgnored @Dependency(\.defaultDatabase) private var database
   @ObservationIgnored @Dependency(\.defaultSyncEngine) private var syncEngine
@@ -44,7 +44,7 @@ final class SettingsModel {
       sharedTasteSummary = firstLine.isEmpty ? "Not set" : firstLine
     } catch {
       travelPartyID = nil
-      sharingAccess = .owner
+      sharingAccess = .checking
       sharedTasteSummary = "Not set"
     }
   }
@@ -73,6 +73,7 @@ final class SettingsModel {
 }
 
 enum TravelPartySharingAccess: Equatable {
+  case checking
   case owner
   case participant(String?)
 
@@ -85,6 +86,7 @@ enum TravelPartySharingAccess: Equatable {
 
   var description: String {
     switch self {
+    case .checking: "Checking sharing…"
     case .owner: "Share Travel Party"
     case let .participant(name?): "Shared by \(name)"
     case .participant(nil): "Shared with you"

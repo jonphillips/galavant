@@ -290,6 +290,8 @@ import Testing
     let node = JSONLD.parse(#"{"url":"https://example.com/?a=1&copy=2","nested":["A &amp; B"]}"#) as? [String: Any]
     #expect(node?["url"] as? String == "https://example.com/?a=1&copy=2")
     #expect(node?["nested"] as? [String] == ["A & B"])
+    let url = JSONLD.parse(#"{"url":"https://example.com/?a=1&copy-id=2"}"#) as? [String: Any]
+    #expect(url?["url"] as? String == "https://example.com/?a=1&copy-id=2")
   }
 
   @Test func invalidJSONLDUsesLegacyCleanup() {
