@@ -569,7 +569,7 @@ struct TwoDeviceSyncTests {
       let rows = try await device.database.read { db in
         try RegionImage.where { $0.regionID.eq(regionID) }.fetchAll(db)
       }
-      #expect(rows.count == 1)
+      #expect(rows.count == 2, "each pick is a whole row until the next pick clears them")
     }
     let ipad = try await w.ipad.database.read { db in try RegionImage.image(forRegion: regionID, in: db)?.sourceURL }
     let phone = try await w.phone.database.read { db in try RegionImage.image(forRegion: regionID, in: db)?.sourceURL }
@@ -664,4 +664,85 @@ struct TwoDeviceSyncTests {
     }
   }
 
+  // MARK: a pick stays whole
+
+  /// Every order of two offline picks over an existing photo: the photo keeps its own credit, and
+  /// the next pick leaves one row.
+  @Test(arguments: [
+    ["photos-a", "unsplash-b"], ["unsplash-b", "photos-a"], ["photos-a", "photos-b"],
+    ["unsplash-a", "unsplash-b"], ["unsplash-same", "unsplash-b"],
+  ], ["photos-old", "unsplash-same-old", nil])
+  func concurrentPhotoPicksKeepTheirOwnCredit(picks: [String], before: String?) async throws {
+    let w = try await Self.makeWorld()
+    let regionID = w.regions[0].id
+    @Sendable func credit(_ photo: String) -> String? {
+      photo.hasPrefix("photos") ? nil : photo.hasPrefix("unsplash-same") ? "same" : photo
+    }
+    @Sendable func pick(_ photo: String, on device: Device) async throws {
+      _ = try await device.database.write { db in
+        try RegionImage.set(
+          regionID: regionID, display: Data(photo.utf8), thumbnail: Data(photo.utf8),
+          sourceURL: credit(photo) == nil ? nil : photo, photographerName: credit(photo),
+          photographerUsername: credit(photo), in: db)
+      }
+    }
+    if let before {
+      try await Self.at(25) { try await pick(before, on: w.ipad) }
+      try await Self.at(26) { try await Self.sync(w.ipad, w.phone) }
+    }
+    try await Self.at(30) { try await pick(picks[0], on: w.ipad) }
+    try await Self.at(31) { try await pick(picks[1], on: w.phone) }
+    try await Self.at(40) { try await Self.sync(w.ipad, w.phone) }
+    var shown: [String] = []
+    for device in [w.ipad, w.phone] {
+      let image = try #require(
+        try await device.database.read { db in try RegionImage.image(forRegion: regionID, in: db) })
+      let photo = String(decoding: image.display, as: UTF8.self)
+      #expect(image.photographerName == credit(photo))
+      #expect(image.sourceURL == (credit(photo) == nil ? nil : photo))
+      shown.append(photo)
+    }
+    #expect(shown[0] == shown[1])
+    try await Self.at(50) { try await pick("photos-new", on: w.phone) }
+    try await Self.at(51) { try await Self.sync(w.ipad, w.phone) }
+    for device in [w.ipad, w.phone] {
+      let rows = try await device.database.read { db in try RegionImage.all.fetchAll(db) }
+      #expect(rows.map { String(decoding: $0.display, as: UTF8.self) } == ["photos-new"])
+    }
+  }
+
+  /// Two different ratings picked offline: both devices show one of them, never a mix.
+  @Test(arguments: [
+    [MichelinDistinction.bibGourmand, .stars(2)], [.stars(2), .bibGourmand], [.guide, .stars(3)],
+    [.stars(2), .stars(3)], [.keys(1), .stars(1)],
+  ], [MichelinDistinction.stars(1), .bibGourmand, .none])
+  func concurrentRatingsStayWhole(picks: [MichelinDistinction], before: MichelinDistinction) async throws {
+    let w = try await Self.makeWorld()
+    let ideaID = w.idea.id
+    @Sendable func pick(_ rating: MichelinDistinction, on device: Device) async throws {
+      try await device.database.write { db in
+        try IdeaEvaluation.setManualMichelin(rating, for: ideaID, in: db)
+      }
+    }
+    try await Self.at(25) { try await pick(before, on: w.ipad) }
+    try await Self.at(26) { try await Self.sync(w.ipad, w.phone) }
+    try await Self.at(30) { try await pick(picks[0], on: w.ipad) }
+    try await Self.at(31) { try await pick(picks[1], on: w.phone) }
+    try await Self.at(40) { try await Self.sync(w.ipad, w.phone) }
+    for device in [w.ipad, w.phone] {
+      let rows = try await device.database.read { db in try IdeaEvaluation.all.fetchAll(db) }
+      #expect(rows.allSatisfy { MichelinDistinction(evaluation: $0) != nil }, "a rating mixed two picks")
+      let shown = IdeaEvaluation.evaluations(forIdea: ideaID, from: rows, knownIdeaIDs: [ideaID])
+      // Picking the rating already stored writes nothing, so the other device's change wins.
+      let expected = picks[1] == before ? picks[0] : picks[1]
+      #expect(shown.map(MichelinDistinction.init(evaluation:)) == [expected], "the newer pick shows")
+    }
+    // Picking a value again after it was replaced brings its row back on both devices.
+    try await Self.at(50) { try await pick(picks[0], on: w.phone) }
+    try await Self.at(51) { try await Self.sync(w.ipad, w.phone) }
+    for device in [w.ipad, w.phone] {
+      let rows = try await device.database.read { db in try IdeaEvaluation.all.fetchAll(db) }
+      #expect(rows.map(MichelinDistinction.init(evaluation:)) == [picks[0]])
+    }
+  }
 }

@@ -208,12 +208,8 @@ public enum CalendarReconciliationFingerprint {
     uuid(from: digest("trip-pulled-idea-v1|\(tripID.uuidString)|\(ideaID.uuidString)"))
   }
 
-  static func regionImageID(regionID: MapRegion.ID) -> UUID {
-    uuid(from: digest("region-image-v1|\(regionID.uuidString)"))
-  }
-
-  static func manualMichelinID(ideaID: Idea.ID) -> UUID {
-    uuid(from: digest("manual-michelin-v1|\(ideaID.uuidString)"))
+  static func manualMichelinID(ideaID: Idea.ID, value: String) -> UUID {
+    uuid(from: digest("manual-michelin-v1|\(ideaID.uuidString)|\(value)"))
   }
 
   static func timeZoneID(tripID: Trip.ID, day: DayNumber) -> UUID {

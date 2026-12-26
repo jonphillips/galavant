@@ -55,39 +55,19 @@ public struct RegionImage: Identifiable, Equatable, Sendable {
 }
 
 extension RegionImage {
-  /// Set the winning photo in place and remove any duplicate rows.
+  /// Replace the region's photo. A pick is always a new row: sync merges a row field by field, so
+  /// editing one in place could pair this photo with the credit from another device's pick.
   @discardableResult
   public static func set(
     regionID: MapRegion.ID, display: Data, thumbnail: Data,
     sourceURL: String? = nil, photographerName: String? = nil,
     photographerUsername: String? = nil, in db: Database
   ) throws -> RegionImage {
-    let rows = try Self.where { $0.regionID.eq(regionID) }.fetchAll(db)
-      .convergingByKey { _ in true }
-    for loser in rows.losers {
-      try Self.find(loser.id).delete().execute(db)
-    }
-    if let existing = rows.survivors.first {
-      let updated = Self(
-        id: existing.id, regionID: regionID, display: display, thumbnail: thumbnail,
-        sourceURL: sourceURL, photographerName: photographerName,
-        photographerUsername: photographerUsername)
-      if updated != existing {
-        try Self.find(existing.id).update {
-          $0.display = #bind(display)
-          $0.thumbnail = #bind(thumbnail)
-          $0.sourceURL = #bind(sourceURL)
-          $0.photographerName = #bind(photographerName)
-          $0.photographerUsername = #bind(photographerUsername)
-        }.execute(db)
-      }
-      return updated
-    }
-    let derived = CalendarReconciliationFingerprint.regionImageID(regionID: regionID)
-    let id = try Self.find(derived).fetchOne(db) == nil ? derived : UUID()
-    let image = Self(id: id, regionID: regionID, display: display, thumbnail: thumbnail,
+    let image = Self(
+      id: UUID(), regionID: regionID, display: display, thumbnail: thumbnail,
       sourceURL: sourceURL, photographerName: photographerName,
       photographerUsername: photographerUsername)
+    try clear(forRegion: regionID, in: db)
     try Self.insert { Self.Draft(image) }.execute(db)
     return image
   }

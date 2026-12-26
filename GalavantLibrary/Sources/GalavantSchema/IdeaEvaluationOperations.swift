@@ -2,46 +2,47 @@ import Foundation
 import SQLiteData
 
 extension IdeaEvaluation {
-  /// Manual Michelin rows share one slot, including the legacy source name.
-  public static func manualMichelinRows(for ideaID: Idea.ID, in db: Database) throws -> [Self] {
-    try Self.where { $0.ideaID.eq(ideaID) }.fetchAll(db)
-      .filter {
-        $0.confidence == .manual && $0.canonicalSourceName == MichelinDistinction.sourceName
-          && [.stars, .badge, .recommendation].contains($0.kind)
-      }
-      .sorted { $0.id.uuidString < $1.id.uuidString }
+  /// A rating set by hand, whatever its value. An idea shows one: the newest.
+  var isManualMichelin: Bool {
+    confidence == .manual && canonicalSourceName == MichelinDistinction.sourceName
+      && [.stars, .badge, .recommendation].contains(kind)
   }
 
+  /// An idea's hand-set ratings, the one to show first. Two devices can each add one before syncing.
+  static func manualMichelinWinnerFirst(_ rows: [Self]) -> [Self] {
+    rows.filter(\.isManualMichelin).sorted {
+      $0.recordedAt != $1.recordedAt
+        ? $0.recordedAt > $1.recordedAt : $0.id.uuidString < $1.id.uuidString
+    }
+  }
+
+  public static func manualMichelinRows(for ideaID: Idea.ID, in db: Database) throws -> [Self] {
+    try manualMichelinWinnerFirst(Self.where { $0.ideaID.eq(ideaID) }.fetchAll(db))
+  }
+
+  /// Replace the hand-set rating. A pick is always a whole row, its ID derived from the value: sync
+  /// merges a row field by field, so editing one in place could mix two devices' picks.
   public static func setManualMichelin(
     _ rating: MichelinDistinction, for ideaID: Idea.ID, in db: Database
   ) throws {
     guard let idea = try Idea.find(ideaID).fetchOne(db), let partyID = idea.travelPartyID
     else { return }
     let rows = try manualMichelinRows(for: ideaID, in: db)
-    guard let fields = rating.evaluationFields else {
-      for row in rows { try remove(evaluationID: row.id, in: db) }
-      return
+    let fields = rating.evaluationFields
+    let kept = rows.first.flatMap { row in
+      fields != nil && MichelinDistinction(evaluation: row) == rating ? row : nil
     }
-    if let existing = rows.first {
-      for row in rows.dropFirst() { try remove(evaluationID: row.id, in: db) }
-      try IdeaEvaluation.find(existing.id).update {
-        $0.sourceName = #bind(MichelinDistinction.sourceName)
-        $0.kind = #bind(fields.kind)
-        $0.nativeValueText = #bind(fields.text)
-        $0.nativeDisplay = #bind(fields.display)
-        $0.nativeValueNumber = #bind(fields.number)
-        $0.nativeValueMax = #bind(fields.maximum)
-        $0.staleness = #bind(EvaluationStaleness.current)
-      }.execute(db)
-    } else {
-      let derived = CalendarReconciliationFingerprint.manualMichelinID(ideaID: ideaID)
-      let id = try find(derived).fetchOne(db) == nil ? derived : UUID()
-      try create(
-        travelPartyID: partyID, ideaID: ideaID, sourceName: MichelinDistinction.sourceName,
-        kind: fields.kind, nativeValueText: fields.text, nativeDisplay: fields.display,
-        nativeValueNumber: fields.number, nativeValueMax: fields.maximum,
-        confidence: .manual, staleness: .current, id: id, in: db)
-    }
+    for row in rows where row.id != kept?.id { try remove(evaluationID: row.id, in: db) }
+    guard let fields, kept == nil else { return }
+    let derived = CalendarReconciliationFingerprint.manualMichelinID(ideaID: ideaID, value: fields.text)
+    // A losing row may have occupied this ID earlier in this same write.
+    let occupied = try find(derived).fetchOne(db) != nil
+    let id = rows.contains { $0.id == derived } || occupied ? UUID() : derived
+    try create(
+      travelPartyID: partyID, ideaID: ideaID, sourceName: MichelinDistinction.sourceName,
+      kind: fields.kind, nativeValueText: fields.text, nativeDisplay: fields.display,
+      nativeValueNumber: fields.number, nativeValueMax: fields.maximum,
+      confidence: .manual, staleness: .current, id: id, in: db)
   }
 
   // MARK: - Write ops (ADR-0015)
@@ -169,8 +170,10 @@ extension IdeaEvaluation {
     knownIdeaIDs: Set<Idea.ID>
   ) -> [IdeaEvaluation] {
     guard knownIdeaIDs.contains(ideaID) else { return [] }
-    return all
-      .filter { $0.ideaID == ideaID }
+    let rows = all.filter { $0.ideaID == ideaID }
+    let losers = Set(manualMichelinWinnerFirst(rows).dropFirst().map(\.id))
+    return rows
+      .filter { !losers.contains($0.id) }
       .sorted { $0.recordedAt > $1.recordedAt }
   }
 
