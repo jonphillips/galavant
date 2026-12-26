@@ -406,4 +406,30 @@ struct TwoDeviceSyncTests {
     #expect(Set(ids) == [first, second])
   }
 
+  @Test func removalOnlyRemovesNewlySyncedDuplicate() async throws {
+    let w = try await Self.makeWorld()
+    let first = try await w.ipad.database.write { db -> UUID in
+      let tag = Tag(id: UUID(), name: "Patio", travelPartyID: w.party)
+      try Tag.insert { Tag.Draft(tag) }.execute(db)
+      try IdeaTag.add(tagID: tag.id, to: w.idea.id, in: db)
+      return tag.id
+    }
+    try await Self.sync(w.ipad, w.phone)
+    try await w.phone.database.write { db in
+      let tag = Tag(id: UUID(), name: "patio", travelPartyID: w.party)
+      try Tag.insert { Tag.Draft(tag) }.execute(db)
+      try IdeaTag.add(tagID: tag.id, to: w.idea.id, in: db)
+    }
+    try await Self.sync(w.ipad, w.phone)
+    try await w.ipad.database.write { db in
+      try Idea.save(Idea.Draft(w.idea), tagNames: [], opened: Idea.Draft(w.idea),
+        openedTagNames: ["Patio"], openedTagIDs: ["Patio": [first]], in: db)
+    }
+    try await Self.sync(w.ipad, w.phone)
+    let count = try await w.phone.database.read { db in
+      try IdeaTag.where { $0.ideaID.eq(w.idea.id) }.fetchCount(db)
+    }
+    #expect(count == 0)
+  }
+
 }

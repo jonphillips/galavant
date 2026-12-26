@@ -316,7 +316,7 @@ final class IdeaFormModel {
   }
 
   func removeTagName(_ name: String) {
-    tagNames.removeAll { $0 == name }
+    tagNames.removeAll { Tag.selectionKey($0) == Tag.selectionKey(name) }
   }
 
   /// Search-first fill: location drives the form, but never clobbers what the
