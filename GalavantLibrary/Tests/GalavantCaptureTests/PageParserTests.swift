@@ -282,6 +282,16 @@ import Testing
     #expect(page.title == "L’Artusi")
   }
 
+  @Test func jsonLDNamesDecodeHTMLEntities() {
+    let page = PageParser.parse(html: """
+      <script type="application/ld+json">{"@type":"Restaurant","name":"Fish &amp; Chips","url":"https://example.com/?a=1&copy=2"}</script>
+      """)
+    #expect(page.title == "Fish & Chips")
+    let node = JSONLD.parse(#"{"url":"https://example.com/?a=1&copy=2","nested":["A &amp; B"]}"#) as? [String: Any]
+    #expect(node?["url"] as? String == "https://example.com/?a=1&copy=2")
+    #expect(node?["nested"] as? [String] == ["A & B"])
+  }
+
   @Test func invalidJSONLDUsesLegacyCleanup() {
     let node = JSONLD.parse(#"{"@type":"Restaurant", “"name":"Cafe"}"#) as? [String: Any]
     #expect(node?["name"] as? String == "Cafe")
