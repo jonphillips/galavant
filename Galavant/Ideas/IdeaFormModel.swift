@@ -188,7 +188,10 @@ final class IdeaFormModel {
   /// Stars for restaurants. A saved rating is stamped `.manual` so it never reads
   /// as fetched, but is otherwise a first-class `IdeaEvaluation` (ADR-0015).
   var ratingIsForStay: Bool { draft.kind == .stay }
-  var ratingChoices: [MichelinDistinction] { MichelinDistinction.choices(isStay: ratingIsForStay) }
+  var ratingChoices: [MichelinDistinction] {
+    let choices = MichelinDistinction.choices(isStay: ratingIsForStay)
+    return choices.contains(manualRating) ? choices : choices + [manualRating]
+  }
 
   func ratingKindChanged(to kind: IdeaKind?) {
     switch manualRating {

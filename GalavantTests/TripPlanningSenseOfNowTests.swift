@@ -27,6 +27,27 @@ struct TripPlanningSenseOfNowTests {
   }
 
   @Test
+  func duplicateDayRegionsResolveTheSameTimeZoneInEitherOrder() async {
+    let tripID = UUID()
+    let north = MapRegion(id: UUID(), name: "North", centerLatitude: 1, centerLongitude: 1,
+      latitudeDelta: 1, longitudeDelta: 1, travelPartyID: UUID())
+    let south = MapRegion(id: UUID(), name: "South", centerLatitude: 2, centerLongitude: 1,
+      latitudeDelta: 1, longitudeDelta: 1, travelPartyID: UUID())
+    let winner = TripDayRegion(id: UUID(uuidString: "00000000-0000-4000-8000-000000000001")!,
+      tripID: tripID, dayNumber: 1, regionID: north.id)
+    let loser = TripDayRegion(id: UUID(uuidString: "FFFFFFFF-FFFF-4FFF-BFFF-FFFFFFFFFFFF")!,
+      tripID: tripID, dayNumber: 1, regionID: south.id)
+    for rows in [[winner, loser], [loser, winner]] {
+      let zones = await TripDayTimeZoneResolution.resolve(
+        days: [1], assignments: rows, overrides: [], regionsByID: [north.id: north, south.id: south],
+        tripCentroid: nil, timeZoneAt: { latitude, _ in
+          TimeZone(identifier: latitude == 1 ? "Europe/Paris" : "Europe/London")
+        })
+      #expect(zones[1]?.identifier == "Europe/Paris")
+    }
+  }
+
+  @Test
   func dayChipLabelsUseWeekdayAndAddMonthAtMonthBoundary() {
     let startDate = Calendar.current.date(
       from: DateComponents(year: 2026, month: 5, day: 30))!

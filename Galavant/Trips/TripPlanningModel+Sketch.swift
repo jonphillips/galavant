@@ -44,14 +44,16 @@ extension TripPlanningModel {
         if length != previous.lengthInDays {
           try Trip.setLength(length, tripID: tripID, in: db)
         }
+        guard let storedTrip = try Trip.find(tripID).fetchOne(db) else { return }
+        let currentLength = storedTrip.lengthInDays
         let rows = try TripDayRegion.where { $0.tripID.eq(tripID) }.fetchAll(db)
         var current = Dictionary(uniqueKeysWithValues: TripDayRegion.converged(rows)
           .map { ($0.dayNumber, $0.regionID) })
-        for day in Set(before.keys).union(after.keys) where before[day] != after[day] {
+        for day in Set(before.keys).union(after.keys) where day >= 1 && day <= currentLength && before[day] != after[day] {
           current[day] = after[day]
         }
         if let days {
-          for day in days { current[day] = after[day] }
+          for day in days where day >= 1 && day <= currentLength { current[day] = after[day] }
         }
         if length < previous.lengthInDays {
           current = current.filter { $0.key <= length }

@@ -23,26 +23,26 @@ extension IdeaEvaluation {
   /// Replace the hand-set rating. A pick is always a whole row, its ID derived from the value: sync
   /// merges a row field by field, so editing one in place could mix two devices' picks.
   public static func setManualMichelin(
-    _ rating: MichelinDistinction, for ideaID: Idea.ID, in db: Database
+    _ rating: MichelinDistinction, for ideaID: Idea.ID, recordedAt: Date = Date(), in db: Database
   ) throws {
     guard let idea = try Idea.find(ideaID).fetchOne(db), let partyID = idea.travelPartyID
     else { return }
     let rows = try manualMichelinRows(for: ideaID, in: db)
     let fields = rating.evaluationFields
-    let kept = rows.first.flatMap { row in
-      fields != nil && MichelinDistinction(evaluation: row) == rating ? row : nil
-    }
+    if let winner = rows.first, MichelinDistinction(evaluation: winner) == rating { return }
+    // Reuse a whole existing row when reselecting its value. This also lets two
+    // devices remove the same competing rows without creating random IDs.
+    let kept = rows.first { MichelinDistinction(evaluation: $0) == rating }
     for row in rows where row.id != kept?.id { try remove(evaluationID: row.id, in: db) }
     guard let fields, kept == nil else { return }
     let derived = CalendarReconciliationFingerprint.manualMichelinID(ideaID: ideaID, value: fields.text)
-    // A losing row may have occupied this ID earlier in this same write.
     let occupied = try find(derived).fetchOne(db) != nil
     let id = rows.contains { $0.id == derived } || occupied ? UUID() : derived
     try create(
       travelPartyID: partyID, ideaID: ideaID, sourceName: MichelinDistinction.sourceName,
       kind: fields.kind, nativeValueText: fields.text, nativeDisplay: fields.display,
       nativeValueNumber: fields.number, nativeValueMax: fields.maximum,
-      confidence: .manual, staleness: .current, id: id, in: db)
+      confidence: .manual, staleness: .current, recordedAt: recordedAt, id: id, in: db)
   }
 
   // MARK: - Write ops (ADR-0015)
@@ -75,6 +75,7 @@ extension IdeaEvaluation {
     staleness: EvaluationStaleness = .unknown,
     sourceURL: String? = nil,
     summary: String? = nil,
+    recordedAt: Date = Date(),
     id: IdeaEvaluation.ID = UUID(),
     in db: Database
   ) throws -> IdeaEvaluation.ID {
@@ -92,7 +93,7 @@ extension IdeaEvaluation {
           nativeDisplay: nativeDisplay,
           evaluationDate: evaluationDate,
           guideYear: guideYear,
-          recordedAt: Date(),
+          recordedAt: recordedAt,
           confidence: confidence,
           staleness: staleness,
           sourceURL: sourceURL,

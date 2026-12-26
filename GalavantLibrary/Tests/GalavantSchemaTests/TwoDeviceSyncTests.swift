@@ -719,15 +719,16 @@ struct TwoDeviceSyncTests {
   func concurrentRatingsStayWhole(picks: [MichelinDistinction], before: MichelinDistinction) async throws {
     let w = try await Self.makeWorld()
     let ideaID = w.idea.id
-    @Sendable func pick(_ rating: MichelinDistinction, on device: Device) async throws {
+    @Sendable func pick(_ rating: MichelinDistinction, on device: Device, at time: Double) async throws {
       try await device.database.write { db in
-        try IdeaEvaluation.setManualMichelin(rating, for: ideaID, in: db)
+        try IdeaEvaluation.setManualMichelin(
+          rating, for: ideaID, recordedAt: Date(timeIntervalSince1970: time), in: db)
       }
     }
-    try await Self.at(25) { try await pick(before, on: w.ipad) }
+    try await Self.at(25) { try await pick(before, on: w.ipad, at: 25) }
     try await Self.at(26) { try await Self.sync(w.ipad, w.phone) }
-    try await Self.at(30) { try await pick(picks[0], on: w.ipad) }
-    try await Self.at(31) { try await pick(picks[1], on: w.phone) }
+    try await Self.at(30) { try await pick(picks[0], on: w.ipad, at: 30) }
+    try await Self.at(31) { try await pick(picks[1], on: w.phone, at: 31) }
     try await Self.at(40) { try await Self.sync(w.ipad, w.phone) }
     for device in [w.ipad, w.phone] {
       let rows = try await device.database.read { db in try IdeaEvaluation.all.fetchAll(db) }
@@ -738,11 +739,42 @@ struct TwoDeviceSyncTests {
       #expect(shown.map(MichelinDistinction.init(evaluation:)) == [expected], "the newer pick shows")
     }
     // Picking a value again after it was replaced brings its row back on both devices.
-    try await Self.at(50) { try await pick(picks[0], on: w.phone) }
+    try await Self.at(50) { try await pick(picks[0], on: w.phone, at: 50) }
     try await Self.at(51) { try await Self.sync(w.ipad, w.phone) }
     for device in [w.ipad, w.phone] {
       let rows = try await device.database.read { db in try IdeaEvaluation.all.fetchAll(db) }
       #expect(rows.map(MichelinDistinction.init(evaluation:)) == [picks[0]])
     }
   }
+  @Test func reselectingAnExistingRatingConvergesAndEqualTimesUseLowestID() async throws {
+    let w = try await Self.makeWorld()
+    let ideaID = w.idea.id
+    @Sendable func pick(_ rating: MichelinDistinction, on device: Device, time: Double) async throws {
+      try await device.database.write { db in
+        try IdeaEvaluation.setManualMichelin(rating, for: ideaID, recordedAt: Date(timeIntervalSince1970: time), in: db)
+      }
+    }
+    try await Self.at(25) { try await pick(.stars(1), on: w.ipad, time: 25) }
+    try await Self.at(26) { try await Self.sync(w.ipad, w.phone) }
+    try await Self.at(30) { try await pick(.stars(2), on: w.ipad, time: 30) }
+    try await Self.at(31) { try await pick(.stars(3), on: w.phone, time: 30) }
+    try await Self.at(40) { try await Self.sync(w.ipad, w.phone) }
+    let rows = try await w.ipad.database.read { db in try IdeaEvaluation.manualMichelinRows(for: ideaID, in: db) }
+    #expect(rows.count == 2)
+    #expect(rows.first?.id.uuidString == rows.map(\.id.uuidString).min())
+    let winner = try #require(rows.first.flatMap(MichelinDistinction.init(evaluation:)))
+    // Choosing the current winner leaves the other row alone.
+    try await pick(winner, on: w.ipad, time: 41)
+    let unchanged = try await w.ipad.database.read { db in try IdeaEvaluation.manualMichelinRows(for: ideaID, in: db) }
+    #expect(unchanged == rows)
+    for (device, time) in [(w.ipad, Int64(50)), (w.phone, 51)] {
+      try await Self.at(time) { try await pick(.stars(1), on: device, time: 50) }
+    }
+    try await Self.at(60) { try await Self.sync(w.ipad, w.phone) }
+    for device in [w.ipad, w.phone] {
+      let saved = try await device.database.read { db in try IdeaEvaluation.manualMichelinRows(for: ideaID, in: db) }
+      #expect(saved.map(MichelinDistinction.init(evaluation:)) == [.stars(1)])
+    }
+  }
+
 }
