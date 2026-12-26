@@ -85,7 +85,7 @@ back to blank, and sync sends that blank to her as your newest edit.
 
 ## Out of scope
 
-- The Michelin picker in the idea form, which [one-row-per-slot](../one-row-per-slot.md) takes.
+- The Michelin picker in the idea form, which [one-row-per-slot](one-row-per-slot.md) takes.
 - Taste notes and settings with one writer.
 - Telling you that the other person changed something while you were editing.
 

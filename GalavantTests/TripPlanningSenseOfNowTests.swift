@@ -27,6 +27,85 @@ struct TripPlanningSenseOfNowTests {
   }
 
   @Test
+  func duplicateDayRegionsResolveTheSameTimeZoneInEitherOrder() async {
+    let tripID = UUID()
+    let north = MapRegion(id: UUID(), name: "North", centerLatitude: 1, centerLongitude: 1,
+      latitudeDelta: 1, longitudeDelta: 1, travelPartyID: UUID())
+    let south = MapRegion(id: UUID(), name: "South", centerLatitude: 2, centerLongitude: 1,
+      latitudeDelta: 1, longitudeDelta: 1, travelPartyID: UUID())
+    let winner = TripDayRegion(id: UUID(uuidString: "00000000-0000-4000-8000-000000000001")!,
+      tripID: tripID, dayNumber: 1, regionID: north.id)
+    let loser = TripDayRegion(id: UUID(uuidString: "FFFFFFFF-FFFF-4FFF-BFFF-FFFFFFFFFFFF")!,
+      tripID: tripID, dayNumber: 1, regionID: south.id)
+    for rows in [[winner, loser], [loser, winner]] {
+      let zones = await TripDayTimeZoneResolution.resolve(
+        days: [1], assignments: rows, overrides: [], regionsByID: [north.id: north, south.id: south],
+        tripCentroid: nil, timeZoneAt: { latitude, _ in
+          TimeZone(identifier: latitude == 1 ? "Europe/Paris" : "Europe/London")
+        })
+      #expect(zones[1]?.identifier == "Europe/Paris")
+    }
+  }
+
+  /// The trip form shortens a trip without touching its day regions. Shape Trip shows a day it adds
+  /// back as None, so the old region must not return under it.
+  @Test @MainActor
+  func lengtheningInShapeTripDoesNotBringBackAnOldRegion() async throws {
+    let north = UUID()
+    let tripID = try await database.write { db in
+      let trip = try Trip.create(name: "Trip", lengthInDays: 5, in: db)
+      try TripDayRegion.replaceAssignments([1: north, 5: north], forTrip: trip.id, in: db)
+      try Trip.setLength(4, tripID: trip.id, in: db)
+      return trip.id
+    }
+    let model = TripPlanningModel(tripID: tripID)
+    let previous = TripSketch(
+      lengthInDays: 4, dayRegions: try await database.read { db in try TripDayRegion.all.fetchAll(db) })
+    var sketch = previous
+    sketch.setLength(5)
+    model.persistSketch(sketch, replacing: previous)
+    let rows = try await database.read { db in try TripDayRegion.all.fetchAll(db) }
+    #expect(rows.map(\.dayNumber) == [1])
+  }
+
+  /// Shape Trip is open while the other device's changes arrive: only what you edit is written.
+  @Test @MainActor
+  func shapeTripKeepsTheOtherDevicesDays() async throws {
+    let (north, south) = (UUID(), UUID())
+    let tripID = try await database.write { db in
+      let trip = try Trip.create(name: "Trip", lengthInDays: 5, in: db)
+      try TripDayRegion.replaceAssignments([1: north, 2: north], forTrip: trip.id, in: db)
+      return trip.id
+    }
+    func days() async throws -> [Int: MapRegion.ID] {
+      let rows = try await database.read { db in try TripDayRegion.all.fetchAll(db) }
+      return Dictionary(uniqueKeysWithValues: rows.map { ($0.dayNumber, $0.regionID) })
+    }
+    let model = TripPlanningModel(tripID: tripID)
+    var opened = TripSketch(
+      lengthInDays: 5, dayRegions: try await database.read { db in try TripDayRegion.all.fetchAll(db) })
+    // The other device makes it seven days and gives days 2 and 6 a region.
+    try await database.write { db in
+      try Trip.setLength(7, tripID: tripID, in: db)
+      try TripDayRegion.replaceAssignments([1: north, 2: south, 6: south], forTrip: tripID, in: db)
+    }
+    var sketch = opened
+    sketch.assign(south, toDays: 1...1)
+    model.persistSketch(sketch, replacing: opened, assigning: 1...1)
+    #expect(try await days() == [1: south, 2: south, 6: south])
+
+    opened = sketch
+    sketch.setLength(6)
+    model.persistSketch(sketch, replacing: opened)
+    #expect(try await days() == [1: south, 2: south, 6: south])
+
+    opened = sketch
+    sketch.setLength(5)
+    model.persistSketch(sketch, replacing: opened)
+    #expect(try await days() == [1: south, 2: south])
+  }
+
+  @Test
   func dayChipLabelsUseWeekdayAndAddMonthAtMonthBoundary() {
     let startDate = Calendar.current.date(
       from: DateComponents(year: 2026, month: 5, day: 30))!

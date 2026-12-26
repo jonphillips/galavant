@@ -44,11 +44,11 @@ public struct TripSketch: Equatable, Sendable {
 
   /// Build from the persisted facts. Day rows outside `1...lengthInDays` (orphans
   /// left by a since-shortened trip) are dropped; a day with more than one row keeps
-  /// the last, matching the single-row-per-day write invariant `setRegion` upholds.
+  /// the lowest ID, matching the write reconciliation rule.
   public init(lengthInDays: Int, dayRegions: [TripDayRegion]) {
     let length = Swift.max(1, lengthInDays)
     var ids = [MapRegion.ID?](repeating: nil, count: length)
-    for row in dayRegions where row.dayNumber >= 1 && row.dayNumber <= length {
+    for row in TripDayRegion.converged(dayRegions) where row.dayNumber >= 1 && row.dayNumber <= length {
       ids[row.dayNumber - 1] = row.regionID
     }
     dayRegionIDs = ids

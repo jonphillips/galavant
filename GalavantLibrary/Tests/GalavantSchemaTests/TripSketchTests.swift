@@ -175,6 +175,39 @@ import Testing
 struct TripSketchPersistenceTests {
   @Dependency(\.defaultDatabase) var database
 
+  @Test func duplicateDayRegionsUseLowestIDForEveryProjection() async throws {
+    try await database.write { db in
+      let party = try TravelParty.ensureDefault(in: db)
+      let trip = try Trip.create(name: "Trip", lengthInDays: 2, in: db)
+      let regions = ["North", "South"].map {
+        MapRegion(id: UUID(), name: $0, centerLatitude: 1, centerLongitude: 1,
+          latitudeDelta: 1, longitudeDelta: 1, travelPartyID: party.id)
+      }
+      for region in regions { try MapRegion.insert { region }.execute(db) }
+      let winner = TripDayRegion(id: UUID(uuidString: "00000000-0000-4000-8000-000000000001")!,
+        tripID: trip.id, dayNumber: 1, regionID: regions[0].id)
+      let loser = TripDayRegion(id: UUID(uuidString: "FFFFFFFF-FFFF-4FFF-BFFF-FFFFFFFFFFFF")!,
+        tripID: trip.id, dayNumber: 1, regionID: regions[1].id)
+      for row in [loser, winner] { try TripDayRegion.insert { row }.execute(db) }
+      for rows in [[loser, winner], [winner, loser]] {
+        let plan = TripPlan(entries: [], ideasByID: [:], lengthInDays: 2, dayRegions: rows,
+          regionsByID: Dictionary(uniqueKeysWithValues: regions.map { ($0.id, $0) }))
+        #expect(plan.region(forDay: 1)?.id == winner.regionID)
+        #expect(TripSketch(lengthInDays: 2, dayRegions: rows).dayRegionIDs[0] == winner.regionID)
+        let design = TripDayDesign.rows(trip: trip, dayRegions: rows, dayTimeZones: [], dayNotes: [],
+          stays: [], stops: [], ideas: [], now: Date())
+        #expect(design[0].regionID == winner.regionID)
+        #expect(TripDayRegion.converged(rows).first?.id == winner.id)
+        let choices = GuideTripLens.candidates(region: regions[1], trips: [trip], dayRegions: rows,
+          now: Date(), calendar: .current)
+        #expect(choices.isEmpty)
+      }
+      try TripDayRegion.replaceAssignments([1: winner.regionID], forTrip: trip.id, in: db)
+      let saved = try TripDayRegion.where { $0.tripID.eq(trip.id) }.fetchAll(db)
+      #expect(saved.map(\.id) == [winner.id])
+    }
+  }
+
   @Test("replaceAssignments writes the listed days and drops everything else")
   func replaceAssignmentsReconcilesWholeLayout() async throws {
     let loire = UUID()

@@ -2,6 +2,49 @@ import Foundation
 import SQLiteData
 
 extension IdeaEvaluation {
+  /// A rating set by hand, whatever its value. An idea shows one: the newest.
+  var isManualMichelin: Bool {
+    confidence == .manual && canonicalSourceName == MichelinDistinction.sourceName
+      && [.stars, .badge, .recommendation].contains(kind)
+  }
+
+  /// An idea's hand-set ratings, the one to show first. Two devices can each add one before syncing.
+  static func manualMichelinWinnerFirst(_ rows: [Self]) -> [Self] {
+    rows.filter(\.isManualMichelin).sorted {
+      $0.recordedAt != $1.recordedAt
+        ? $0.recordedAt > $1.recordedAt : $0.id.uuidString < $1.id.uuidString
+    }
+  }
+
+  public static func manualMichelinRows(for ideaID: Idea.ID, in db: Database) throws -> [Self] {
+    try manualMichelinWinnerFirst(Self.where { $0.ideaID.eq(ideaID) }.fetchAll(db))
+  }
+
+  /// Replace the hand-set rating. A pick is always a whole row, its ID derived from the value: sync
+  /// merges a row field by field, so editing one in place could mix two devices' picks.
+  public static func setManualMichelin(
+    _ rating: MichelinDistinction, for ideaID: Idea.ID, recordedAt: Date = Date(), in db: Database
+  ) throws {
+    guard let idea = try Idea.find(ideaID).fetchOne(db), let partyID = idea.travelPartyID
+    else { return }
+    let rows = try manualMichelinRows(for: ideaID, in: db)
+    let fields = rating.evaluationFields
+    if let winner = rows.first, MichelinDistinction(evaluation: winner) == rating { return }
+    // Reuse a whole existing row when reselecting its value. This also lets two
+    // devices remove the same competing rows without creating random IDs.
+    let kept = rows.first { MichelinDistinction(evaluation: $0) == rating }
+    for row in rows where row.id != kept?.id { try remove(evaluationID: row.id, in: db) }
+    guard let fields, kept == nil else { return }
+    let derived = CalendarReconciliationFingerprint.manualMichelinID(ideaID: ideaID, value: fields.text)
+    let occupied = try find(derived).fetchOne(db) != nil
+    let id = rows.contains { $0.id == derived } || occupied ? UUID() : derived
+    try create(
+      travelPartyID: partyID, ideaID: ideaID, sourceName: MichelinDistinction.sourceName,
+      kind: fields.kind, nativeValueText: fields.text, nativeDisplay: fields.display,
+      nativeValueNumber: fields.number, nativeValueMax: fields.maximum,
+      confidence: .manual, staleness: .current, recordedAt: recordedAt, id: id, in: db)
+  }
+
   // MARK: - Write ops (ADR-0015)
 
   /// The record ID of a judgment read off a source, derived from the idea and what the
@@ -32,6 +75,7 @@ extension IdeaEvaluation {
     staleness: EvaluationStaleness = .unknown,
     sourceURL: String? = nil,
     summary: String? = nil,
+    recordedAt: Date = Date(),
     id: IdeaEvaluation.ID = UUID(),
     in db: Database
   ) throws -> IdeaEvaluation.ID {
@@ -49,7 +93,7 @@ extension IdeaEvaluation {
           nativeDisplay: nativeDisplay,
           evaluationDate: evaluationDate,
           guideYear: guideYear,
-          recordedAt: Date(),
+          recordedAt: recordedAt,
           confidence: confidence,
           staleness: staleness,
           sourceURL: sourceURL,
@@ -127,8 +171,10 @@ extension IdeaEvaluation {
     knownIdeaIDs: Set<Idea.ID>
   ) -> [IdeaEvaluation] {
     guard knownIdeaIDs.contains(ideaID) else { return [] }
-    return all
-      .filter { $0.ideaID == ideaID }
+    let rows = all.filter { $0.ideaID == ideaID }
+    let losers = Set(manualMichelinWinnerFirst(rows).dropFirst().map(\.id))
+    return rows
+      .filter { !losers.contains($0.id) }
       .sorted { $0.recordedAt > $1.recordedAt }
   }
 

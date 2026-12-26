@@ -128,4 +128,33 @@ struct IdeaFormHoursRefreshTests {
       #expect(after.hoursProvenance == .official)
     }
   }
+
+  @Test @MainActor
+  func changingKindWithoutPickingARatingPreservesManualMichelin() async throws {
+    let idea = try await database.write { db in
+      let party = try TravelParty.ensureDefault(in: db)
+      let idea = Idea(id: UUID(), name: "Bistro", travelPartyID: party.id)
+      try Idea.insert { Idea.Draft(idea) }.execute(db)
+      try IdeaEvaluation.setManualMichelin(.bibGourmand, for: idea.id, in: db)
+      return idea
+    }
+    let model = IdeaFormModel(draft: Idea.Draft(idea))
+    await model.task()
+    #expect(model.manualRating == .bibGourmand)
+    model.draft.kind = .stay
+    model.ratingKindChanged(to: .stay)
+    #expect(model.manualRating == .bibGourmand, "the picker shows what is saved")
+    #expect(model.ratingChoices.contains(.bibGourmand))
+    await model.applyManualRating(ideaID: idea.id)
+    let rows = try await database.read { db in try IdeaEvaluation.manualMichelinRows(for: idea.id, in: db) }
+    #expect(rows.first.flatMap(MichelinDistinction.init(evaluation:)) == .bibGourmand)
+
+    // A rating you just picked still follows the kind.
+    model.pickManualRating(.keys(2))
+    model.ratingKindChanged(to: .food)
+    #expect(model.manualRating == .stars(2))
+    await model.applyManualRating(ideaID: idea.id)
+    let picked = try await database.read { db in try IdeaEvaluation.manualMichelinRows(for: idea.id, in: db) }
+    #expect(picked.map(MichelinDistinction.init(evaluation:)) == [.stars(2)])
+  }
 }

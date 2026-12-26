@@ -12,18 +12,20 @@ final class RegionManagementSettingsModel {
   @ObservationIgnored @FetchAll(TripRegion.all) private var tripRegions
 
   @Selection struct RegionThumb {
+    let id: UUID
     let regionID: MapRegion.ID
     let thumbnail: Data
   }
 
   @ObservationIgnored @FetchAll(
-    RegionImage.all.select { RegionThumb.Columns(regionID: $0.regionID, thumbnail: $0.thumbnail) }
+    RegionImage.all.select { RegionThumb.Columns(id: $0.id, regionID: $0.regionID, thumbnail: $0.thumbnail) }
   ) var regionThumbs
 
   var selectedRegionID: MapRegion.ID?
 
   func thumbnail(forRegion regionID: MapRegion.ID) -> Data? {
-    regionThumbs.first(where: { $0.regionID == regionID })?.thumbnail
+    regionThumbs.filter { $0.regionID == regionID }
+      .min { $0.id.uuidString < $1.id.uuidString }?.thumbnail
   }
 
   func tripUseDescription(for region: MapRegion) -> String {

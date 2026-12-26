@@ -16,10 +16,10 @@ struct RegionImageTests {
       try RegionImage.set(
         regionID: region.id, display: bytes("a"), thumbnail: bytes("at"),
         sourceURL: "https://unsplash.com/a.jpg", photographerName: "Ansel",
-        photographerUsername: "ansel", id: UUID(), in: db)
+        photographerUsername: "ansel", in: db)
       try RegionImage.set(
         regionID: region.id, display: bytes("b"), thumbnail: bytes("bt"),
-        sourceURL: nil, id: UUID(), in: db)
+        sourceURL: nil, in: db)
       return region.id
     }
     let stored = try await database.read { db in
@@ -36,8 +36,7 @@ struct RegionImageTests {
     let regionID = try await database.write { db -> MapRegion.ID in
       let region = try seedRegion("Dolomites", in: db)
       try RegionImage.set(
-        regionID: region.id, display: bytes("x"), thumbnail: bytes("xt"),
-        id: UUID(), in: db)
+        regionID: region.id, display: bytes("x"), thumbnail: bytes("xt"), in: db)
       return region.id
     }
     let fetched = try await database.read { db in
@@ -59,8 +58,7 @@ struct RegionImageTests {
     let regionID = try await database.write { db -> MapRegion.ID in
       let region = try seedRegion("Tuscany", in: db)
       try RegionImage.set(
-        regionID: region.id, display: bytes("a"), thumbnail: bytes("at"),
-        id: UUID(), in: db)
+        regionID: region.id, display: bytes("a"), thumbnail: bytes("at"), in: db)
       return region.id
     }
     try await database.write { db in

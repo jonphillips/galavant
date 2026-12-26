@@ -31,6 +31,7 @@ public struct TripDayDesign: Identifiable, Equatable, Sendable {
     ideas: [Idea], now: Date
   ) -> [TripDayDesign] {
     guard trip.lengthInDays > 0 else { return [] }
+    let dayRegions = TripDayRegion.converged(dayRegions)
     let ideasByID = Dictionary(ideas.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     let locks = locks(trip: trip, stops: stops, now: now) { stop in
       if let title = stop.inlineTitle { return title }

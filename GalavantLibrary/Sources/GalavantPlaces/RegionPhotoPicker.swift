@@ -24,7 +24,6 @@ public final class RegionPhotoPicker {
   @ObservationIgnored @Dependency(\.defaultDatabase) private var database
   @ObservationIgnored @Dependency(\.unsplashClient) private var unsplash
   @ObservationIgnored @Dependency(\.imageFetcher) private var imageFetcher
-  @ObservationIgnored @Dependency(\.uuid) private var uuid
 
   public let regionID: MapRegion.ID
 
@@ -101,17 +100,15 @@ public final class RegionPhotoPicker {
       phase = .failed("That image couldn't be read. Try a different photo.")
       return false
     }
-    let id = uuid()
     do {
       try await database.write { [regionID] db in
-        try RegionImage.set(
+        _ = try RegionImage.set(
           regionID: regionID,
           display: processed.display,
           thumbnail: processed.thumbnail,
           sourceURL: sourceURL,
           photographerName: photographerName,
           photographerUsername: photographerUsername,
-          id: id,
           in: db)
       }
       return true

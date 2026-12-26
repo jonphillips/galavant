@@ -4,7 +4,7 @@ Status: Ready
 Summary: Two people shaping one trip, pulling the same idea, or picking a region's photo end with one row that both devices agree on, and a rank removed on one device stays removed. No schema change.
 
 Takes `docs/bugs.md` **day-regions-diverge**, **duplicates-no-winner** and **rank-returns**.
-Related: [2026-12-24 bug hunt](../reviews/2026-12-24-bug-hunt.md), ADR-0012 (day regions), ADR-0004 (pull), ADR-0008 (no
+Related: [2026-12-24 bug hunt](../../reviews/2026-12-24-bug-hunt.md), ADR-0012 (day regions), ADR-0004 (pull), ADR-0008 (no
 unique constraints), jon-platform `docs/ios/persistence-and-sync.md` law 3.
 
 ## Why
@@ -62,7 +62,7 @@ On a throwaway prototype of D3, D7 and D8, against the hunt's two-device harness
 
 ## Tests
 
-- From the review, in the two-device file [forms-save-what-changed](archive/forms-save-what-changed.md) sets up:
+- From the review, in the two-device file [forms-save-what-changed](forms-save-what-changed.md) sets up:
   `editingDifferentDays…`, `sameDayRegion…`, `ideaPulledOnTwoDevices…`, `regionPhotoPickedOnTwoDevices…`. D10 replaces
   `launchBackfill…`: there's no backfill left to test.
 - Also on two devices: pull, sync, remove on the iPad, sync, pull again on the phone → one row on both; assign a day,
@@ -80,7 +80,7 @@ On a throwaway prototype of D3, D7 and D8, against the hunt's two-device harness
 ## Out of scope
 
 - Clearing duplicates already in the store, apart from the ones D1's writes meet. Photos and ratings that enrichment
-  doubled are [enrichment-duplicates-cleanup](enrichment-duplicates-cleanup.md).
+  doubled are [enrichment-duplicates-cleanup](../enrichment-duplicates-cleanup.md).
 - Two devices each adding the same idea to the pool.
 
 ## Device gate (Jon)

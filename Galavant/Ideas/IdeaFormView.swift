@@ -307,7 +307,8 @@ extension IdeaFormView {
   /// saved as a `.manual` evaluation that shows on the idea row.
   @ViewBuilder private var ratingSection: some View {
     Section {
-      Picker("Michelin", selection: $model.manualRating) {
+      Picker("Michelin", selection: Binding(
+        get: { model.manualRating }, set: { model.pickManualRating($0) })) {
         ForEach(model.ratingChoices, id: \.self) { distinction in
           Text(distinction.label).tag(distinction)
         }

@@ -68,6 +68,13 @@ final class IdeaFormModel {
   /// rating picker; persisted as a `.manual` `IdeaEvaluation` on save. Loaded from
   /// any existing manual rating so the picker reflects what's set.
   var manualRating: MichelinDistinction = .none
+  private var openedManualRating: MichelinDistinction = .none
+  private var pickedManualRating = false
+
+  func pickManualRating(_ rating: MichelinDistinction) {
+    manualRating = rating
+    pickedManualRating = true
+  }
 
   enum HoursRefreshConfirmation: String, Equatable, Identifiable {
     case replaceManual
@@ -181,9 +188,15 @@ final class IdeaFormModel {
   /// Stars for restaurants. A saved rating is stamped `.manual` so it never reads
   /// as fetched, but is otherwise a first-class `IdeaEvaluation` (ADR-0015).
   var ratingIsForStay: Bool { draft.kind == .stay }
-  var ratingChoices: [MichelinDistinction] { MichelinDistinction.choices(isStay: ratingIsForStay) }
+  var ratingChoices: [MichelinDistinction] {
+    let choices = MichelinDistinction.choices(isStay: ratingIsForStay)
+    return choices.contains(manualRating) ? choices : choices + [manualRating]
+  }
 
+  /// A rating you just picked follows the kind. A saved one stays as it is until you pick another,
+  /// so the picker never shows a rating that Save won't write.
   func ratingKindChanged(to kind: IdeaKind?) {
+    guard pickedManualRating else { return }
     switch manualRating {
     case let .stars(count), let .keys(count):
       manualRating = kind == .stay ? .keys(count) : .stars(count)
@@ -202,49 +215,24 @@ final class IdeaFormModel {
     guard let id = draft.id else { return }
     await withErrorReporting {
       let existing = try await database.read { db in
-        try IdeaEvaluation.where { $0.ideaID.eq(id) }.fetchAll(db)
+        try IdeaEvaluation.manualMichelinRows(for: id, in: db)
       }
-      // Reflect an existing hand-set rating; ignore fetched/official ones here.
-      manualRating = existing.lazy.compactMap(MichelinDistinction.init(evaluation:)).first ?? .none
+      let rating = existing.first.flatMap(MichelinDistinction.init(evaluation:)) ?? .none
+      manualRating = rating
+      openedManualRating = rating
     }
   }
 
-  /// Persist the hand-set rating for a just-saved idea: replace any prior manual
-  /// rating (one per idea), and record the new one — or leave none when set to 0.
-  /// Called from the save button once the idea has an id + owning party.
+  /// Persist only a picker change, preserving edits made elsewhere while the form was open.
   func applyManualRating(ideaID: Idea.ID) async {
     let rating = manualRating
+    guard pickedManualRating, rating != openedManualRating else { return }
     await withErrorReporting {
       try await database.write { db in
-        guard let idea = try Idea.find(ideaID).fetchOne(db), let partyID = idea.travelPartyID
-        else { return }
-        let priorManual = try IdeaEvaluation.where { $0.ideaID.eq(ideaID) }
-          .fetchAll(db)
-          .filter { evaluation in
-            evaluation.confidence == .manual
-              && ["Michelin", MichelinDistinction.sourceName].contains {
-                $0.caseInsensitiveCompare(evaluation.sourceName) == .orderedSame
-              }
-              && [.stars, .badge, .recommendation].contains(evaluation.kind)
-          }
-        for evaluation in priorManual {
-          try IdeaEvaluation.remove(evaluationID: evaluation.id, in: db)
-        }
-        guard let fields = rating.evaluationFields else { return }  // None clears the rating
-        try IdeaEvaluation.create(
-          travelPartyID: partyID,
-          ideaID: ideaID,
-          sourceName: MichelinDistinction.sourceName,
-          kind: fields.kind,
-          nativeValueText: fields.text,
-          nativeDisplay: fields.display,
-          nativeValueNumber: fields.number,
-          nativeValueMax: fields.maximum,
-          confidence: .manual,
-          staleness: .current,
-          in: db
-        )
+        try IdeaEvaluation.setManualMichelin(rating, for: ideaID, in: db)
       }
+      openedManualRating = rating
+      pickedManualRating = false
     }
   }
 

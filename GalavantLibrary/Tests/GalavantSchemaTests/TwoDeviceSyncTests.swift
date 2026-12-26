@@ -486,4 +486,294 @@ struct TwoDeviceSyncTests {
     #expect(count == 0)
   }
 
+  // MARK: a day's region
+
+  @Test func sameDayRegionSetOnTwoDevicesConverges() async throws {
+    let w = try await Self.makeWorld()
+    let (tripID, regions) = (w.trip.id, w.regions)
+    // Both shape the trip before their changes reach each other (TripPlanningModel.persistSketch).
+    for (device, region, time) in [(w.ipad, regions[0], Int64(30)), (w.phone, regions[1], 31)] {
+      try await Self.at(time) {
+        try await device.database.write { db in
+          var sketch = TripSketch(lengthInDays: 5, dayRegions: [])
+          sketch.assign(region.id, toDays: 1...2)
+          try TripDayRegion.replaceAssignments(sketch.assignments(), forTrip: tripID, in: db)
+        }
+      }
+    }
+    try await Self.at(40) { try await Self.sync(w.ipad, w.phone) }
+    func rows(_ device: Device) async throws -> [TripDayRegion] {
+      try await device.database.read { db in try TripDayRegion.all.fetchAll(db).filter { $0.dayNumber == 1 } }
+    }
+    func shown(_ rows: [TripDayRegion]) -> (header: UUID?, sketch: UUID?) {
+      let plan = TripPlan(entries: [], ideasByID: [:], lengthInDays: 5, dayRegions: rows,
+        regionsByID: Dictionary(uniqueKeysWithValues: regions.map { ($0.id, $0) }))
+      return (plan.region(forDay: 1)?.id, TripSketch(lengthInDays: 5, dayRegions: rows).dayRegionIDs[0])
+    }
+    let ipad = try await rows(w.ipad)
+    let phone = try await rows(w.phone)
+    #expect(ipad.count == 1)
+    #expect(phone.count == 1)
+    #expect(Set(ipad.map(\.id)) == Set(phone.map(\.id)), "fully synced: same rows on both")
+    #expect(shown(ipad).header == shown(phone).header, "the two devices show different regions for day 1")
+    #expect(shown(ipad).header == shown(ipad).sketch, "itinerary and Shape Trip disagree on one device")
+  }
+
+  /// One device edits day 1, the other day 5: both edits are kept, one row a day.
+  @Test func editingDifferentDaysKeepsBothEdits() async throws {
+    let w = try await Self.makeWorld()
+    let (tripID, regions) = (w.trip.id, w.regions)
+    try await Self.at(25) {
+      try await w.ipad.database.write { db in
+        var sketch = TripSketch(lengthInDays: 5, dayRegions: [])
+        sketch.assign(regions[0].id, toDays: 1...5)
+        try TripDayRegion.replaceAssignments(sketch.assignments(), forTrip: tripID, in: db)
+      }
+    }
+    try await Self.at(26) { try await Self.sync(w.ipad, w.phone) }
+    for (device, day, time) in [(w.ipad, 1, Int64(30)), (w.phone, 5, 31)] {
+      try await Self.at(time) {
+        try await device.database.write { db in
+          let current = try TripDayRegion.where { $0.tripID.eq(tripID) }.fetchAll(db)
+          var sketch = TripSketch(lengthInDays: 5, dayRegions: current)
+          sketch.assign(regions[1].id, toDays: day...day)
+          try TripDayRegion.replaceAssignments(sketch.assignments(), forTrip: tripID, in: db)
+        }
+      }
+    }
+    try await Self.at(40) { try await Self.sync(w.ipad, w.phone) }
+    for (name, device) in [("iPad", w.ipad), ("phone", w.phone)] {
+      let rows = try await device.database.read { db in try TripDayRegion.all.fetchAll(db) }
+      let plan = TripPlan(entries: [], ideasByID: [:], lengthInDays: 5, dayRegions: rows,
+        regionsByID: Dictionary(uniqueKeysWithValues: regions.map { ($0.id, $0) }))
+      #expect(rows.count == 5, "\(name)")
+      #expect((1...5).map { plan.region(forDay: $0)?.name } == ["South", "North", "North", "North", "South"], "\(name)")
+    }
+  }
+
+  // MARK: region photo
+
+  @Test func regionPhotoPickedOnTwoDevicesShowsTheSamePhoto() async throws {
+    let w = try await Self.makeWorld()
+    let regionID = w.regions[0].id
+    for (device, url, time) in [(w.ipad, "ipad", Int64(30)), (w.phone, "phone", 31)] {
+      try await Self.at(time) {
+        _ = try await device.database.write { db in
+          try RegionImage.set(regionID: regionID, display: Data(url.utf8), thumbnail: Data(url.utf8),
+            sourceURL: url, in: db)
+        }
+      }
+    }
+    try await Self.at(40) { try await Self.sync(w.ipad, w.phone) }
+    for device in [w.ipad, w.phone] {
+      let rows = try await device.database.read { db in
+        try RegionImage.where { $0.regionID.eq(regionID) }.fetchAll(db)
+      }
+      #expect(rows.count == 2, "each pick is a whole row until the next pick clears them")
+    }
+    let ipad = try await w.ipad.database.read { db in try RegionImage.image(forRegion: regionID, in: db)?.sourceURL }
+    let phone = try await w.phone.database.read { db in try RegionImage.image(forRegion: regionID, in: db)?.sourceURL }
+    #expect(ipad != nil)
+    #expect(ipad == phone)
+  }
+
+  // MARK: pulled twice
+
+  @Test func ideaPulledOnTwoDevicesIsOnTheTripOnce() async throws {
+    let w = try await Self.makeWorld()
+    let (tripID, ideaID) = (w.trip.id, w.idea.id)
+    for (device, time) in [(w.ipad, Int64(30)), (w.phone, 31)] {
+      try await Self.at(time) {
+        _ = try await device.database.write { db in try TripIdea.pull(ideaID: ideaID, into: tripID, in: db) }
+      }
+    }
+    try await Self.at(40) { try await Self.sync(w.ipad, w.phone) }
+    let entries = try await w.ipad.database.read { db in try TripIdea.where { $0.tripID.eq(tripID) }.fetchAll(db) }
+    #expect(TripIdea.considering(entries).count == 1)
+    // Then one person removes it from the trip from Ideas ("Clear").
+    try await Self.at(50) {
+      try await w.ipad.database.write { db in try TripIdea.remove(ideaID: ideaID, from: tripID, in: db) }
+    }
+    let left = try await w.ipad.database.read { db in try TripIdea.where { $0.tripID.eq(tripID) }.fetchCount(db) }
+    #expect(left == 0)
+  }
+
+  @Test func pulledIdeaCanBeRemovedAndPulledAgainOnTheOtherDevice() async throws {
+    let w = try await Self.makeWorld()
+    let (tripID, ideaID) = (w.trip.id, w.idea.id)
+    _ = try await Self.at(30) {
+      try await w.ipad.database.write { db in try TripIdea.pull(ideaID: ideaID, into: tripID, in: db) }
+    }
+    try await Self.at(31) { try await Self.sync(w.ipad, w.phone) }
+    try await Self.at(40) {
+      try await w.phone.database.write { db in try TripIdea.remove(ideaID: ideaID, from: tripID, in: db) }
+    }
+    try await Self.at(41) { try await Self.sync(w.ipad, w.phone) }
+    _ = try await Self.at(50) {
+      try await w.ipad.database.write { db in try TripIdea.pull(ideaID: ideaID, into: tripID, in: db) }
+    }
+    try await Self.at(51) { try await Self.sync(w.ipad, w.phone) }
+    for device in [w.ipad, w.phone] {
+      let count = try await device.database.read { db in
+        try TripIdea.where { $0.tripID.eq(tripID) && $0.ideaID.eq(ideaID) }.fetchCount(db)
+      }
+      #expect(count == 1)
+    }
+  }
+
+  @Test func clearedDayRegionCanBeAssignedOnTheOtherDevice() async throws {
+    let w = try await Self.makeWorld()
+    let tripID = w.trip.id
+    let (north, south) = (w.regions[0].id, w.regions[1].id)
+    try await Self.at(30) {
+      try await w.ipad.database.write { db in try TripDayRegion.setRegion(north, forTrip: tripID, day: 1, in: db) }
+    }
+    try await Self.at(31) { try await Self.sync(w.ipad, w.phone) }
+    try await Self.at(40) {
+      try await w.phone.database.write { db in try TripDayRegion.setRegion(nil, forTrip: tripID, day: 1, in: db) }
+    }
+    try await Self.at(41) { try await Self.sync(w.ipad, w.phone) }
+    try await Self.at(50) {
+      try await w.ipad.database.write { db in try TripDayRegion.setRegion(south, forTrip: tripID, day: 1, in: db) }
+    }
+    try await Self.at(51) { try await Self.sync(w.ipad, w.phone) }
+    for device in [w.ipad, w.phone] {
+      let region = try await device.database.read { db in
+        try TripDayRegion.regionID(forTrip: tripID, day: 1, in: db)
+      }
+      #expect(region == south)
+    }
+  }
+
+  @Test func manualMichelinChangedOnTwoDevicesUsesOneRow() async throws {
+    let w = try await Self.makeWorld()
+    let ideaID = w.idea.id
+    for (device, time) in [(w.ipad, Int64(30)), (w.phone, 31)] {
+      try await Self.at(time) {
+        try await device.database.write { db in
+          try IdeaEvaluation.setManualMichelin(.stars(2), for: ideaID, in: db)
+        }
+      }
+    }
+    try await Self.at(40) { try await Self.sync(w.ipad, w.phone) }
+    for device in [w.ipad, w.phone] {
+      let rows = try await device.database.read { db in try IdeaEvaluation.manualMichelinRows(for: ideaID, in: db) }
+      #expect(rows.count == 1)
+      #expect(rows.first.flatMap(MichelinDistinction.init(evaluation:)) == .stars(2))
+    }
+  }
+
+  // MARK: a pick stays whole
+
+  /// Every order of two offline picks over an existing photo: the photo keeps its own credit, and
+  /// the next pick leaves one row.
+  @Test(arguments: [
+    ["photos-a", "unsplash-b"], ["unsplash-b", "photos-a"], ["photos-a", "photos-b"],
+    ["unsplash-a", "unsplash-b"], ["unsplash-same", "unsplash-b"],
+  ], ["photos-old", "unsplash-same-old", nil])
+  func concurrentPhotoPicksKeepTheirOwnCredit(picks: [String], before: String?) async throws {
+    let w = try await Self.makeWorld()
+    let regionID = w.regions[0].id
+    @Sendable func credit(_ photo: String) -> String? {
+      photo.hasPrefix("photos") ? nil : photo.hasPrefix("unsplash-same") ? "same" : photo
+    }
+    @Sendable func pick(_ photo: String, on device: Device) async throws {
+      _ = try await device.database.write { db in
+        try RegionImage.set(
+          regionID: regionID, display: Data(photo.utf8), thumbnail: Data(photo.utf8),
+          sourceURL: credit(photo) == nil ? nil : photo, photographerName: credit(photo),
+          photographerUsername: credit(photo), in: db)
+      }
+    }
+    if let before {
+      try await Self.at(25) { try await pick(before, on: w.ipad) }
+      try await Self.at(26) { try await Self.sync(w.ipad, w.phone) }
+    }
+    try await Self.at(30) { try await pick(picks[0], on: w.ipad) }
+    try await Self.at(31) { try await pick(picks[1], on: w.phone) }
+    try await Self.at(40) { try await Self.sync(w.ipad, w.phone) }
+    var shown: [String] = []
+    for device in [w.ipad, w.phone] {
+      let image = try #require(
+        try await device.database.read { db in try RegionImage.image(forRegion: regionID, in: db) })
+      let photo = String(decoding: image.display, as: UTF8.self)
+      #expect(image.photographerName == credit(photo))
+      #expect(image.sourceURL == (credit(photo) == nil ? nil : photo))
+      shown.append(photo)
+    }
+    #expect(shown[0] == shown[1])
+    try await Self.at(50) { try await pick("photos-new", on: w.phone) }
+    try await Self.at(51) { try await Self.sync(w.ipad, w.phone) }
+    for device in [w.ipad, w.phone] {
+      let rows = try await device.database.read { db in try RegionImage.all.fetchAll(db) }
+      #expect(rows.map { String(decoding: $0.display, as: UTF8.self) } == ["photos-new"])
+    }
+  }
+
+  /// Two different ratings picked offline: both devices show one of them, never a mix.
+  @Test(arguments: [
+    [MichelinDistinction.bibGourmand, .stars(2)], [.stars(2), .bibGourmand], [.guide, .stars(3)],
+    [.stars(2), .stars(3)], [.keys(1), .stars(1)],
+  ], [MichelinDistinction.stars(1), .bibGourmand, .none])
+  func concurrentRatingsStayWhole(picks: [MichelinDistinction], before: MichelinDistinction) async throws {
+    let w = try await Self.makeWorld()
+    let ideaID = w.idea.id
+    @Sendable func pick(_ rating: MichelinDistinction, on device: Device, at time: Double) async throws {
+      try await device.database.write { db in
+        try IdeaEvaluation.setManualMichelin(
+          rating, for: ideaID, recordedAt: Date(timeIntervalSince1970: time), in: db)
+      }
+    }
+    try await Self.at(25) { try await pick(before, on: w.ipad, at: 25) }
+    try await Self.at(26) { try await Self.sync(w.ipad, w.phone) }
+    try await Self.at(30) { try await pick(picks[0], on: w.ipad, at: 30) }
+    try await Self.at(31) { try await pick(picks[1], on: w.phone, at: 31) }
+    try await Self.at(40) { try await Self.sync(w.ipad, w.phone) }
+    for device in [w.ipad, w.phone] {
+      let rows = try await device.database.read { db in try IdeaEvaluation.all.fetchAll(db) }
+      #expect(rows.allSatisfy { MichelinDistinction(evaluation: $0) != nil }, "a rating mixed two picks")
+      let shown = IdeaEvaluation.evaluations(forIdea: ideaID, from: rows, knownIdeaIDs: [ideaID])
+      // Picking the rating already stored writes nothing, so the other device's change wins.
+      let expected = picks[1] == before ? picks[0] : picks[1]
+      #expect(shown.map(MichelinDistinction.init(evaluation:)) == [expected], "the newer pick shows")
+    }
+    // Picking a value again after it was replaced brings its row back on both devices.
+    try await Self.at(50) { try await pick(picks[0], on: w.phone, at: 50) }
+    try await Self.at(51) { try await Self.sync(w.ipad, w.phone) }
+    for device in [w.ipad, w.phone] {
+      let rows = try await device.database.read { db in try IdeaEvaluation.all.fetchAll(db) }
+      #expect(rows.map(MichelinDistinction.init(evaluation:)) == [picks[0]])
+    }
+  }
+
+  @Test func reselectingAnExistingRatingConvergesAndEqualTimesUseLowestID() async throws {
+    let w = try await Self.makeWorld()
+    let ideaID = w.idea.id
+    @Sendable func pick(_ rating: MichelinDistinction, on device: Device, time: Double) async throws {
+      try await device.database.write { db in
+        try IdeaEvaluation.setManualMichelin(rating, for: ideaID, recordedAt: Date(timeIntervalSince1970: time), in: db)
+      }
+    }
+    try await Self.at(25) { try await pick(.stars(1), on: w.ipad, time: 25) }
+    try await Self.at(26) { try await Self.sync(w.ipad, w.phone) }
+    try await Self.at(30) { try await pick(.stars(2), on: w.ipad, time: 30) }
+    try await Self.at(31) { try await pick(.stars(3), on: w.phone, time: 30) }
+    try await Self.at(40) { try await Self.sync(w.ipad, w.phone) }
+    let rows = try await w.ipad.database.read { db in try IdeaEvaluation.manualMichelinRows(for: ideaID, in: db) }
+    #expect(rows.count == 2)
+    #expect(rows.first?.id.uuidString == rows.map(\.id.uuidString).min())
+    let winner = try #require(rows.first.flatMap(MichelinDistinction.init(evaluation:)))
+    // Choosing the current winner leaves the other row alone.
+    try await pick(winner, on: w.ipad, time: 41)
+    let unchanged = try await w.ipad.database.read { db in try IdeaEvaluation.manualMichelinRows(for: ideaID, in: db) }
+    #expect(unchanged == rows)
+    for (device, time) in [(w.ipad, Int64(50)), (w.phone, 51)] {
+      try await Self.at(time) { try await pick(.stars(1), on: device, time: 50) }
+    }
+    try await Self.at(60) { try await Self.sync(w.ipad, w.phone) }
+    for device in [w.ipad, w.phone] {
+      let saved = try await device.database.read { db in try IdeaEvaluation.manualMichelinRows(for: ideaID, in: db) }
+      #expect(saved.map(MichelinDistinction.init(evaluation:)) == [.stars(1)])
+    }
+  }
 }

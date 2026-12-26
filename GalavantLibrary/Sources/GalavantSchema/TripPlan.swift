@@ -175,7 +175,7 @@ public struct TripPlan: Equatable, Sendable {
     self.ideasByID = ideasByID
     self.lengthInDays = lengthInDays
     self.tripStays = tripStays
-    self.dayRegions = dayRegions
+    self.dayRegions = TripDayRegion.converged(dayRegions)
     self.regionsByID = regionsByID
     self.calendarConstraints = calendarConstraints
     self.alternativeGroups = alternativeGroups
