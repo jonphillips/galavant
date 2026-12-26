@@ -18,7 +18,7 @@ final class IdeaFormModel {
   var draft: Idea.Draft
   private var opened: Idea.Draft
   private var openedTagNames: [String] = []
-  private var openedTagIDs: [String: Tag.ID] = [:]
+  private var openedTagIDs: [String: Set<Tag.ID>] = [:]
   var tagNames: [String] = []
   /// The hand-editable structured weekday hours (ADR-0029 §5), decoded from the draft.
   /// The editor mutates this; `structuredHoursEdited()` writes it back to the draft
@@ -136,8 +136,8 @@ final class IdeaFormModel {
     autoCreated = true
     draft.id = id
     opened = draft
-    openedTagNames = tagNames
-    await loadTags()
+    let savedTagNames = tagNames
+    await loadTags(preservingEditsSince: savedTagNames)
     await reloadImages()
     await enrichSavedIdea(id)
     await mergeEnrichedFacts()
@@ -524,7 +524,10 @@ final class IdeaFormModel {
     await PlaceEnricher().enrichIfNeeded(ideaID: ideaID)
   }
 
-  private func loadTags() async {
+}
+
+extension IdeaFormModel {
+  private func loadTags(preservingEditsSince savedNames: [String]? = nil) async {
     guard let id = draft.id else { return }
     await withErrorReporting {
       let tags = try await database.read { db in
@@ -532,9 +535,17 @@ final class IdeaFormModel {
           .fetchAll(db)
           .compactMap { try Tag.find($0.tagID).fetchOne(db) }
       }
-      tagNames = tags.map(\.name).sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
-      openedTagIDs = Dictionary(tags.map { ($0.name, $0.id) }, uniquingKeysWith: { first, _ in first })
-      openedTagNames = tagNames
+      let loadedNames = Array(Set(tags.map(\.name))).sorted {
+        $0.localizedCaseInsensitiveCompare($1) == .orderedAscending
+      }
+      if let savedNames {
+        tagNames = Array(mergeSelection(opened: Set(savedNames), draft: Set(tagNames), current: Set(loadedNames)))
+          .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+      } else {
+        tagNames = loadedNames
+      }
+      openedTagIDs = Dictionary(grouping: tags, by: \.name).mapValues { Set($0.map(\.id)) }
+      openedTagNames = loadedNames
     }
   }
 }

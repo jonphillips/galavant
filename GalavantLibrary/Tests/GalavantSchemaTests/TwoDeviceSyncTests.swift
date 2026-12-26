@@ -304,16 +304,21 @@ struct TwoDeviceSyncTests {
     try await w.phone.database.write { db in
       try Tag.find(tag.id).update { $0.name = "New" }.execute(db)
     }
+    let other = try await w.phone.database.write { db in
+      let other = try Tag.findOrCreate(named: "Other", in: db)
+      try IdeaTag.add(tagID: other.id, to: w.idea.id, in: db)
+      return other
+    }
     try await Self.sync(w.ipad, w.phone)
     try await w.ipad.database.write { db in
       try Idea.save(Idea.Draft(w.idea), tagNames: [], opened: Idea.Draft(w.idea),
-        openedTagIDs: ["Old": tag.id], in: db)
+        openedTagNames: ["Old"], openedTagIDs: ["Old": [tag.id]], in: db)
     }
     try await Self.sync(w.ipad, w.phone)
-    let count = try await w.phone.database.read { db in
-      try IdeaTag.where { $0.ideaID.eq(w.idea.id) }.fetchCount(db)
+    let ids = try await w.phone.database.read { db in
+      try IdeaTag.where { $0.ideaID.eq(w.idea.id) }.fetchAll(db).map(\.tagID)
     }
-    #expect(count == 0)
+    #expect(Set(ids) == [other.id])
   }
 
   @Test func concurrentSomedayTransitionKeepsAssignedRank() async throws {
@@ -334,6 +339,53 @@ struct TwoDeviceSyncTests {
     }
     let rank = try await w.ipad.database.read { db in try Trip.find(opened.id).fetchOne(db)?.somedayRank }
     #expect(rank == 5)
+  }
+
+  @Test func mealDateOnlyEditSavesBothOpeningFields() async throws {
+    let w = try await Self.makeWorld()
+    let date = Date(timeIntervalSince1970: 1_900_000_000)
+    let opened = try await w.ipad.database.write { db -> TripIdea in
+      let stop = try TripIdea.pull(ideaID: w.idea.id, into: w.trip.id, in: db)
+      try TripIdea.find(stop.id).update {
+        $0.bookingOpensAt = #bind(date)
+        $0.bookingOpensForDate = "2030-04-10"
+      }.execute(db)
+      return try #require(try TripIdea.find(stop.id).fetchOne(db))
+    }
+    try await Self.sync(w.ipad, w.phone)
+    try await w.phone.database.write { db in
+      try TripIdea.find(opened.id).update { $0.bookingOpensAt = #bind(date.addingTimeInterval(60)) }.execute(db)
+    }
+    try await Self.sync(w.ipad, w.phone)
+    try await w.ipad.database.write { db in
+      var draft = opened
+      draft.bookingOpensForDate = "2030-04-11"
+      try TripIdea.saveEditor(opened: opened, draft: draft, editPin: false, in: db)
+    }
+    let saved = try await w.ipad.database.read { db in try #require(try TripIdea.find(opened.id).fetchOne(db)) }
+    #expect(saved.bookingOpensAt == date)
+    #expect(saved.bookingOpensForDate == "2030-04-11")
+  }
+
+  @Test func removingDuplicateTagsSurvivesConvergence() async throws {
+    let w = try await Self.makeWorld()
+    let ids = try await w.ipad.database.write { db -> Set<Tag.ID> in
+      let tags = [Tag(id: UUID(), name: "Patio", travelPartyID: w.party),
+                  Tag(id: UUID(), name: "Patio", travelPartyID: w.party)]
+      for tag in tags {
+        try Tag.insert { Tag.Draft(tag) }.execute(db)
+        try IdeaTag.add(tagID: tag.id, to: w.idea.id, in: db)
+      }
+      return Set(tags.map(\.id))
+    }
+    try await w.ipad.database.write { db in
+      try Idea.save(Idea.Draft(w.idea), tagNames: ["Outdoor"], opened: Idea.Draft(w.idea),
+        openedTagNames: ["Patio"], openedTagIDs: ["Patio": ids], in: db)
+    }
+    let tags = try await w.ipad.database.read { db in
+      try IdeaTag.where { $0.ideaID.eq(w.idea.id) }.fetchAll(db).compactMap { try Tag.find($0.tagID).fetchOne(db)?.name }
+    }
+    #expect(tags == ["Outdoor"])
   }
 
 }
