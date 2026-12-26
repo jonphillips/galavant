@@ -50,11 +50,14 @@ extension Idea {
 
     let desired: Set<Tag.ID>
     if let openedTagIDs {
-      let openedNames = Set(openedTagIDs.keys)
-      let mapping = try Tag.convergeDuplicates(in: db)
-      let removed = Set(openedNames.subtracting(tagNames)
-        .flatMap { openedTagIDs[$0] ?? [] }.map { mapping[$0] ?? $0 })
-      let added = try Set(Set(tagNames).subtracting(openedNames).map { try Tag.findOrCreate(named: $0, in: db).id })
+      let openedNames = Set(openedTagIDs.keys.map(Tag.selectionKey))
+      let selectedNames = Set(tagNames.map(Tag.selectionKey))
+      if openedNames == selectedNames { return ideaID }
+      let addedNames = tagNames.filter { !openedNames.contains(Tag.selectionKey($0)) }
+      let mapping = addedNames.isEmpty ? [:] : try Tag.convergeDuplicates(in: db)
+      let removed = Set(openedTagIDs.filter { !selectedNames.contains(Tag.selectionKey($0.key)) }
+        .values.flatMap { $0 }.map { mapping[$0] ?? $0 })
+      let added = try Set(addedNames.map { try Tag.findOrCreate(named: $0, in: db).id })
       let existing = try Set(IdeaTag.where { $0.ideaID.eq(ideaID) }.fetchAll(db).map(\.tagID))
       desired = existing.subtracting(removed).union(added)
     } else if let openedTagNames {

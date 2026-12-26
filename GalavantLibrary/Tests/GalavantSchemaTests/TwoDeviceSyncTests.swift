@@ -369,23 +369,41 @@ struct TwoDeviceSyncTests {
 
   @Test func removingDuplicateTagsSurvivesConvergence() async throws {
     let w = try await Self.makeWorld()
-    let ids = try await w.ipad.database.write { db -> Set<UUID> in
-      let tags = [Tag(id: UUID(), name: "Patio", travelPartyID: w.party),
-                  Tag(id: UUID(), name: "Patio", travelPartyID: w.party)]
-      for tag in tags {
-        try Tag.insert { Tag.Draft(tag) }.execute(db)
-        try IdeaTag.add(tagID: tag.id, to: w.idea.id, in: db)
-      }
-      return Set(tags.map(\.id))
+    let losingID = UUID(uuidString: "FFFFFFFF-FFFF-4FFF-BFFF-FFFFFFFFFFFF")!
+    let winningID = UUID(uuidString: "00000000-0000-4000-8000-000000000001")!
+    try await w.ipad.database.write { db in
+      try Tag.insert { Tag.Draft(Tag(id: losingID, name: "Patio", travelPartyID: w.party)) }.execute(db)
+      try IdeaTag.add(tagID: losingID, to: w.idea.id, in: db)
+    }
+    try await w.ipad.database.write { db in
+      try Tag.insert { Tag.Draft(Tag(id: winningID, name: "Patio", travelPartyID: w.party)) }.execute(db)
     }
     try await w.ipad.database.write { db in
       try Idea.save(Idea.Draft(w.idea), tagNames: ["Outdoor"], opened: Idea.Draft(w.idea),
-        openedTagNames: ["Patio"], openedTagIDs: ["Patio": ids], in: db)
+        openedTagNames: ["Patio"], openedTagIDs: ["Patio": [losingID]], in: db)
     }
     let tags = try await w.ipad.database.read { db in
       try IdeaTag.where { $0.ideaID.eq(w.idea.id) }.fetchAll(db).compactMap { try Tag.find($0.tagID).fetchOne(db)?.name }
     }
     #expect(tags == ["Outdoor"])
+  }
+
+  @Test func unchangedTagsDoNotConvergeUnrelatedRows() async throws {
+    let w = try await Self.makeWorld()
+    let (first, second) = try await w.ipad.database.write { db -> (UUID, UUID) in
+      let first = UUID()
+      let second = UUID()
+      try Tag.insert { Tag.Draft(Tag(id: first, name: "Patio", travelPartyID: w.party)) }.execute(db)
+      try Tag.insert { Tag.Draft(Tag(id: second, name: "patio", travelPartyID: w.party)) }.execute(db)
+      try IdeaTag.add(tagID: first, to: w.idea.id, in: db)
+      return (first, second)
+    }
+    try await w.ipad.database.write { db in
+      try Idea.save(Idea.Draft(w.idea), tagNames: ["Patio"], opened: Idea.Draft(w.idea),
+        openedTagNames: ["Patio"], openedTagIDs: ["Patio": [first]], in: db)
+    }
+    let ids = try await w.ipad.database.read { db in try Tag.all.fetchAll(db).map(\.id) }
+    #expect(Set(ids) == [first, second])
   }
 
 }

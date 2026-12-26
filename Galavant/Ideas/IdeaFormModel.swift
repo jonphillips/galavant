@@ -535,7 +535,12 @@ extension IdeaFormModel {
           .fetchAll(db)
           .compactMap { try Tag.find($0.tagID).fetchOne(db) }
       }
-      let loadedNames = Array(Set(tags.map(\.name))).sorted {
+      let groups = Dictionary(grouping: tags) { Tag.selectionKey($0.name) }
+      let selections = groups.values.compactMap { group -> (String, Set<Tag.ID>)? in
+        guard let name = group.map(\.name).sorted().first else { return nil }
+        return (name, Set(group.map(\.id)))
+      }
+      let loadedNames = selections.map(\.0).sorted {
         $0.localizedCaseInsensitiveCompare($1) == .orderedAscending
       }
       if let savedNames {
@@ -544,7 +549,7 @@ extension IdeaFormModel {
       } else {
         tagNames = loadedNames
       }
-      openedTagIDs = Dictionary(grouping: tags, by: \.name).mapValues { Set($0.map(\.id)) }
+      openedTagIDs = Dictionary(uniqueKeysWithValues: selections)
       openedTagNames = loadedNames
     }
   }
