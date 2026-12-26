@@ -59,6 +59,7 @@ extension TripPlanningModel {
     destination = .freeformStop(
       FreeformStopDraft(
         stopID: stop.id,
+        opened: stop.entry,
         title: title,
         note: note ?? "",
         coordinate: coordinate.map {
@@ -79,7 +80,7 @@ extension TripPlanningModel {
   func stopEditorDraft(for stop: ResolvedStop) -> StopEditorDraft? {
     guard let idea = stop.idea else { return nil }
     return StopEditorDraft(
-      stopID: stop.id, stopTitle: stop.content.title, idea: idea,
+      stopID: stop.id, opened: stop.entry, stopTitle: stop.content.title, idea: idea,
       note: stop.entry.inlineNote ?? "", booking: bookingFields(for: stop))
   }
 
@@ -88,6 +89,14 @@ extension TripPlanningModel {
     let note = draft.note.trimmingCharacters(in: .whitespacesAndNewlines)
     withErrorReporting {
       try database.write { db in
+        if let opened = draft.opened {
+          var edited = opened
+          edited.inlineNote = note.isEmpty ? nil : note
+          draft.booking.applyEdits(to: &edited)
+          try TripIdea.saveEditor(opened: opened, draft: edited,
+            editPin: calendarTimeAuthority(for: draft.stopID) == .manual, in: db)
+          return
+        }
         try TripIdea.setInlineNote(stopID: draft.stopID, note: note, in: db)
         if let status = draft.booking.statusToWrite {
           try TripIdea.setBookingStatus(status, stopID: draft.stopID, in: db)
@@ -135,7 +144,7 @@ extension TripPlanningModel {
       title = t
     }
     destination = .stay(StayDraft(
-      stayID: stay.id, ideaID: stay.ideaID,
+      stayID: stay.id, opened: stay, ideaID: stay.ideaID,
       title: title, note: resolved.note ?? "",
       checkInDay: stay.checkInDay, checkOutDay: stay.checkOutDay,
       checkInTime: stay.checkInTime, checkOutTime: stay.checkOutTime,
@@ -152,6 +161,11 @@ extension TripPlanningModel {
     let title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
     let trimmedNote = draft.note.trimmingCharacters(in: .whitespacesAndNewlines)
     let note = trimmedNote.isEmpty ? nil : trimmedNote
+    if let opened = draft.opened {
+      saveEditedStay(draft, opened: opened, title: title, note: note)
+      destination = nil
+      return
+    }
     withErrorReporting {
       try database.write { db in
         var savedStayID: TripStay.ID?
@@ -201,6 +215,25 @@ extension TripPlanningModel {
       }
     }
     destination = nil
+  }
+
+  private func saveEditedStay(_ draft: StayDraft, opened: TripStay, title: String, note: String?) {
+    withErrorReporting {
+      try database.write { db in
+        var edited = opened
+        edited.ideaID = draft.ideaID
+        edited.inlineTitle = draft.ideaID == nil ? title : nil
+        edited.inlineNote = note
+        edited.checkInDay = draft.checkInDay
+        edited.checkOutDay = draft.checkOutDay
+        edited.checkInTime = draft.checkInTime
+        edited.checkOutTime = draft.checkOutTime
+        edited.plannedCheckInTime = draft.plannedCheckInTime
+        edited.plannedCheckOutTime = draft.plannedCheckOutTime
+        draft.booking.applyEdits(to: &edited)
+        try TripStay.saveEditor(opened: opened, draft: edited, in: db)
+      }
+    }
   }
 
   /// Delete a stay from the trip.

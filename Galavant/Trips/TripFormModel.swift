@@ -14,6 +14,8 @@ final class TripFormModel {
   @ObservationIgnored @FetchAll(MapRegion.order(by: \.name)) var allRegions
 
   var draft: Trip.Draft
+  private let opened: Trip.Draft
+  private var openedRegionIDs: Set<MapRegion.ID> = []
   var stage: CertaintyStage
   var targetYear: Int
   var targetQuarter: Quarter?
@@ -30,6 +32,7 @@ final class TripFormModel {
     @Dependency(\.date.now) var now
     let thisYear = Calendar.current.component(.year, from: now)
     self.draft = draft
+    self.opened = draft
     self.stage = draft.certaintyStage
     self.targetYear = draft.targetYear ?? thisYear
     self.targetQuarter = draft.targetQuarter
@@ -67,6 +70,7 @@ final class TripFormModel {
         try TripRegion.regionIDs(forTrip: id, in: db)
       }
       selectedRegionIDs = Set(ids)
+      openedRegionIDs = selectedRegionIDs
     }
   }
 
@@ -116,7 +120,7 @@ final class TripFormModel {
       try database.write { db in
         let tripID: Trip.ID
         if let id = draft.id {
-          try Trip.update(draft, certainty: certainty, in: db)
+          try Trip.update(draft, certainty: certainty, opened: opened, in: db)
           tripID = id
         } else {
           tripID = try Trip.create(
@@ -128,7 +132,9 @@ final class TripFormModel {
             in: db
           ).id
         }
-        try TripRegion.setRegions(regionIDs, forTrip: tripID, in: db)
+        let current = Set(try TripRegion.regionIDs(forTrip: tripID, in: db))
+        let merged = mergeSelection(opened: openedRegionIDs, draft: regionIDs, current: current)
+        try TripRegion.setRegions(merged, forTrip: tripID, in: db)
       }
     }
   }

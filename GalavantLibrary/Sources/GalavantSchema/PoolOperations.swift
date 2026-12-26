@@ -31,9 +31,15 @@ extension Idea {
   public static func save(
     _ draft: Idea.Draft,
     tagNames: [String],
+    opened: Idea.Draft? = nil,
+    openedTagNames: [String]? = nil,
     in db: Database
   ) throws -> Idea.ID {
     var saving = draft
+    if let opened, let id = draft.id, let current = try Idea.find(id).fetchOne(db) {
+      saving = .merging(opened: opened, draft: draft, current: Idea.Draft(current))
+      if saving.url != current.url, !saving.url.isEmpty { saving.enrichedAt = nil }
+    }
     saving.travelPartyID = try TravelParty.ensureDefault(in: db).id
     // Upsert handles new-or-existing; RETURNING hands back the id (DB-generated
     // for a new row), so we never reconstruct the draft to inject one.
@@ -41,7 +47,15 @@ extension Idea {
       throw PoolError.ideaSaveFailed
     }
 
-    let desired = try Set(tagNames.map { try Tag.findOrCreate(named: $0, in: db).id })
+    var names = Set(tagNames)
+    if let openedTagNames {
+      let existingNames = try Set(
+        IdeaTag.where { $0.ideaID.eq(ideaID) }.fetchAll(db)
+          .compactMap { try Tag.find($0.tagID).fetchOne(db)?.name }
+      )
+      names = mergeSelection(opened: Set(openedTagNames), draft: names, current: existingNames)
+    }
+    let desired = try Set(names.map { try Tag.findOrCreate(named: $0, in: db).id })
     let existing = try Set(
       IdeaTag.where { $0.ideaID.eq(ideaID) }.fetchAll(db).map(\.tagID)
     )

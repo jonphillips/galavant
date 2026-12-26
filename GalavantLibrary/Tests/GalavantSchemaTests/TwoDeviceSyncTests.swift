@@ -1,0 +1,291 @@
+import CloudKit
+import ConcurrencyExtras
+import Dependencies
+import DependenciesTestSupport
+import Foundation
+import Testing
+
+@testable import GalavantSchema
+@testable import SQLiteData
+
+/// Two devices, each running Galavant's own engine table list on SQLiteData's
+/// CloudKit mock, sharing one mock private database.
+@Suite(.dependencies { $0.uuid = UUIDGenerator { UUID() } })
+struct TwoDeviceSyncTests {
+  final class Device: @unchecked Sendable {
+    let database: any DatabaseWriter
+    let engine: SyncEngine
+
+    init(clock: LockIsolated<Int64>, cloud: Device?) async throws {
+      var dependencies = DependencyValues()
+      let path = FileManager.default.temporaryDirectory
+        .appending(path: "hunt-\(UUID().uuidString)", directoryHint: .isDirectory)
+      try FileManager.default.createDirectory(at: path, withIntermediateDirectories: true)
+      try dependencies.bootstrapDatabase(
+        path: path.appending(path: "galavant.sqlite").path(percentEncoded: false),
+        syncMode: .configured(startImmediately: false))
+      database = dependencies.defaultDatabase
+      engine = dependencies.defaultSyncEngine
+      try await engine.start()
+      if let cloud {
+        let engine = engine
+        engine.syncEngines.withValue {
+          $0 = SyncEngines(
+            private: MockSyncEngine(
+              database: cloud.engine.private.database, parentSyncEngine: engine, state: MockSyncEngineState()),
+            shared: MockSyncEngine(
+              database: cloud.engine.shared.database, parentSyncEngine: engine, state: MockSyncEngineState()))
+        }
+      }
+    }
+
+    func send() async throws {
+      try await engine.private.sendChanges(CKSyncEngine.SendChangesOptions())
+      while !engine.private.state.pendingRecordZoneChanges.isEmpty {
+        try await engine.private.sendChanges(CKSyncEngine.SendChangesOptions())
+      }
+    }
+    func fetch() async throws { try await engine.private.fetchChanges(CKSyncEngine.FetchChangesOptions()) }
+  }
+
+  /// Both devices online: everything pending goes up, everything new comes down, on both sides.
+  static func sync(_ a: Device, _ b: Device) async throws {
+    for _ in 0..<2 {
+      try await a.send()
+      try await b.fetch()
+      try await b.send()
+      try await a.fetch()
+    }
+  }
+
+  static func at<T>(_ time: Int64, _ operation: () async throws -> T) async rethrows -> T {
+    try await withDependencies { $0.currentTime.now = time } operation: { try await operation() }
+  }
+
+  struct World {
+    var ipad: Device
+    var phone: Device
+    var party: UUID
+    var trip: Trip
+    var idea: Idea
+    var regions: [MapRegion]
+  }
+
+  static func makeWorld() async throws -> World {
+    let clock = LockIsolated<Int64>(0)
+    let ipad = try await at(1) { try await Device(clock: clock, cloud: nil) }
+    let phone = try await at(1) { try await Device(clock: clock, cloud: ipad) }
+    let seeded = try await at(10) {
+      try await ipad.database.write { db -> (UUID, Trip, Idea, [MapRegion]) in
+        let party = try TravelParty.ensureDefault(in: db)
+        let trip = try Trip.create(name: "Trip", lengthInDays: 5, in: db)
+        let idea = Idea(id: UUID(), name: "Bistro", notes: "old notes", travelPartyID: party.id)
+        try Idea.insert { Idea.Draft(idea) }.execute(db)
+        let regions = ["North", "South"].map {
+          MapRegion(id: UUID(), name: $0, centerLatitude: 1, centerLongitude: 1,
+            latitudeDelta: 1, longitudeDelta: 1, travelPartyID: party.id)
+        }
+        for region in regions { try MapRegion.insert { region }.execute(db) }
+        return (party.id, trip, idea, regions)
+      }
+    }
+    try await at(20) { try await sync(ipad, phone) }
+    let arrived = try await phone.database.read { db in
+      (try Trip.fetchCount(db), try Idea.fetchCount(db), try MapRegion.fetchCount(db))
+    }
+    #expect(arrived == (1, 1, 2), "harness: the seed must reach the phone")
+    return World(ipad: ipad, phone: phone, party: seeded.0, trip: seeded.1, idea: seeded.2, regions: seeded.3)
+  }
+
+  @Test func control_columnMergeWorksWhenNoFormIsOpen() async throws {
+    let w = try await Self.makeWorld()
+    let id = w.idea.id
+    try await Self.at(30) {
+      try await w.phone.database.write { db in try Idea.find(id).update { $0.notes = "Wendy's notes" }.execute(db) }
+    }
+    try await Self.at(31) {
+      try await w.ipad.database.write { db in try Idea.find(id).update { $0.phone = #bind("555") }.execute(db) }
+    }
+    try await Self.at(40) { try await Self.sync(w.ipad, w.phone) }
+    for device in [w.ipad, w.phone] {
+      let idea = try await device.database.read { db in try Idea.find(id).fetchOne(db) }
+      #expect(idea?.notes == "Wendy's notes")
+      #expect(idea?.phone == "555")
+    }
+  }
+
+  @Test func staleIdeaFormPreservesOtherDevicesNotes() async throws {
+    let w = try await Self.makeWorld()
+    let id = w.idea.id
+    let opened = try await w.ipad.database.read { db in try #require(try Idea.find(id).fetchOne(db)) }
+    try await Self.at(30) {
+      try await w.phone.database.write { db in try Idea.find(id).update { $0.notes = "Wendy's notes" }.execute(db) }
+    }
+    try await Self.at(40) { try await Self.sync(w.ipad, w.phone) }
+    #expect(try await w.ipad.database.read { db in try Idea.find(id).fetchOne(db)?.notes } == "Wendy's notes")
+    try await Self.at(50) {
+      try await w.ipad.database.write { db in
+        var draft = Idea.Draft(opened)
+        draft.phone = "555"
+        try Idea.save(draft, tagNames: [], opened: Idea.Draft(opened), openedTagNames: [], in: db)
+      }
+    }
+    try await Self.at(60) { try await Self.sync(w.ipad, w.phone) }
+    let onPhone = try await w.phone.database.read { db in try Idea.find(id).fetchOne(db) }
+    #expect(onPhone?.phone == "555")
+    #expect(onPhone?.notes == "Wendy's notes")
+  }
+
+  @Test func staleTripFormPreservesOtherDevicesChanges() async throws {
+    let w = try await Self.makeWorld()
+    let id = w.trip.id
+    let opened = try await w.ipad.database.read { db in try #require(try Trip.find(id).fetchOne(db)) }
+    try await Self.at(30) {
+      try await w.phone.database.write { db in
+        try Trip.setLength(9, tripID: id, in: db)
+        try Trip.setHeaderImage(
+          TripHeaderImage(url: "https://example.com/a.jpg", color: nil, photographerName: nil, photographerUsername: nil),
+          tripID: id, in: db)
+      }
+    }
+    try await Self.at(40) { try await Self.sync(w.ipad, w.phone) }
+    try await Self.at(50) {
+      try await w.ipad.database.write { db in
+        var draft = Trip.Draft(opened)
+        draft.name = "Renamed"
+        try Trip.update(draft, certainty: opened.certainty, opened: Trip.Draft(opened), in: db)
+      }
+    }
+    try await Self.at(60) { try await Self.sync(w.ipad, w.phone) }
+    let onPhone = try await w.phone.database.read { db in try Trip.find(id).fetchOne(db) }
+    #expect(onPhone?.name == "Renamed")
+    #expect(onPhone?.lengthInDays == 9)
+    #expect(onPhone?.headerImageURL == "https://example.com/a.jpg")
+  }
+
+  @Test func staleStopEditorPreservesBooking() async throws {
+    let w = try await Self.makeWorld()
+    let stop = try await Self.at(30) {
+      try await w.ipad.database.write { db in try TripIdea.pull(ideaID: w.idea.id, into: w.trip.id, in: db) }
+    }
+    try await Self.at(31) { try await Self.sync(w.ipad, w.phone) }
+    try await Self.at(32) {
+      try await w.phone.database.write { db in
+        try TripIdea.setBookingDetails(confirmationNumber: "ABC123", bookingURL: nil, partySize: 2, stopID: stop.id, in: db)
+        try TripIdea.setPinnedReservation(ReservationPin(date: Date(timeIntervalSince1970: 2_000_000)), stopID: stop.id, in: db)
+      }
+    }
+    try await Self.at(33) { try await Self.sync(w.ipad, w.phone) }
+    try await Self.at(34) {
+      try await w.ipad.database.write { db in
+        var draft = stop
+        draft.inlineNote = "window table"
+        try TripIdea.saveEditor(opened: stop, draft: draft, editPin: true, in: db)
+      }
+    }
+    try await Self.at(35) { try await Self.sync(w.ipad, w.phone) }
+    let onPhone = try await w.phone.database.read { db in try TripIdea.find(stop.id).fetchOne(db) }
+    #expect(onPhone?.inlineNote == "window table")
+    #expect(onPhone?.confirmationNumber == "ABC123")
+    #expect(onPhone?.pinnedDate == Date(timeIntervalSince1970: 2_000_000))
+  }
+
+  @Test func tagsAndRegionsMergeAsDeltas() async throws {
+    let w = try await Self.makeWorld()
+    let ideaID = w.idea.id
+    let tripID = w.trip.id
+    let (oldTag, newTag) = try await w.ipad.database.write { db in
+      let old = try Tag.findOrCreate(named: "Old", in: db).id
+      let new = try Tag.findOrCreate(named: "New", in: db).id
+      try IdeaTag.add(tagID: old, to: ideaID, in: db)
+      try TripRegion.setRegions([w.regions[0].id], forTrip: tripID, in: db)
+      return (old, new)
+    }
+    try await Self.at(30) { try await Self.sync(w.ipad, w.phone) }
+    try await Self.at(31) {
+      try await w.phone.database.write { db in
+        try IdeaTag.add(tagID: newTag, to: ideaID, in: db)
+        try TripRegion.setRegions(Set(w.regions.map(\.id)), forTrip: tripID, in: db)
+      }
+    }
+    try await Self.at(32) { try await Self.sync(w.ipad, w.phone) }
+    try await Self.at(33) {
+      try await w.ipad.database.write { db in
+        try Idea.save(Idea.Draft(w.idea), tagNames: [], opened: Idea.Draft(w.idea),
+          openedTagNames: ["Old"], in: db)
+        try TripRegion.setRegions(
+          mergeSelection(opened: [w.regions[0].id], draft: [],
+            current: Set(try TripRegion.regionIDs(forTrip: tripID, in: db))),
+          forTrip: tripID, in: db)
+      }
+    }
+    try await Self.at(34) { try await Self.sync(w.ipad, w.phone) }
+    let (tags, regions) = try await w.phone.database.read { db in
+      (try IdeaTag.where { $0.ideaID.eq(ideaID) }.fetchAll(db).map(\.tagID),
+       try TripRegion.regionIDs(forTrip: tripID, in: db))
+    }
+    #expect(Set(tags) == [newTag])
+    #expect(!tags.contains(oldTag))
+    #expect(Set(regions) == [w.regions[1].id])
+  }
+
+  @Test func stayNotePreservesConfirmation() async throws {
+    let w = try await Self.makeWorld()
+    let stay = try await Self.at(30) {
+      try await w.ipad.database.write { db -> TripStay in
+        let id = try TripStay.create(tripID: w.trip.id, ideaID: w.idea.id,
+          checkInDay: 1, checkOutDay: 3, in: db)
+        return try #require(try TripStay.find(id).fetchOne(db))
+      }
+    }
+    try await Self.at(31) { try await Self.sync(w.ipad, w.phone) }
+    try await Self.at(32) {
+      try await w.phone.database.write { db in
+        try TripStay.setBookingDetails(confirmationNumber: "HOTEL", bookingURL: nil, stayID: stay.id, in: db)
+      }
+    }
+    try await Self.at(33) { try await Self.sync(w.ipad, w.phone) }
+    try await Self.at(34) {
+      try await w.ipad.database.write { db in
+        var draft = stay
+        draft.inlineNote = "Quiet room"
+        try TripStay.saveEditor(opened: stay, draft: draft, in: db)
+      }
+    }
+    try await Self.at(35) { try await Self.sync(w.ipad, w.phone) }
+    let result = try await w.phone.database.read { db in try TripStay.find(stay.id).fetchOne(db) }
+    #expect(result?.inlineNote == "Quiet room")
+    #expect(result?.confirmationNumber == "HOTEL")
+  }
+
+  @Test func unchangedStartDoesNotRederivePins() async throws {
+    let w = try await Self.makeWorld()
+    let date = Date(timeIntervalSince1970: 1_900_000_000)
+    let later = date.addingTimeInterval(86400)
+    let trip = try await w.ipad.database.write { db -> Trip in
+      try Trip.update(Trip.Draft(w.trip), certainty: .dated(start: date), in: db)
+      return try #require(try Trip.find(w.trip.id).fetchOne(db))
+    }
+    let stop = try await w.ipad.database.write { db in
+      let stop = try TripIdea.pull(ideaID: w.idea.id, into: trip.id, in: db)
+      try TripIdea.setPinnedReservation(ReservationPin(date: later), stopID: stop.id, in: db)
+      return stop
+    }
+    try await Self.sync(w.ipad, w.phone)
+    try await w.phone.database.write { db in
+      try Trip.update(Trip.Draft(trip), certainty: .dated(start: later), in: db)
+    }
+    try await Self.sync(w.ipad, w.phone)
+    let before = try await w.ipad.database.read { db in try TripIdea.find(stop.id).fetchOne(db)?.dayNumber }
+    try await w.ipad.database.write { db in
+      var draft = Trip.Draft(trip)
+      draft.name = "New name"
+      try Trip.update(draft, certainty: trip.certainty, opened: Trip.Draft(trip), in: db)
+    }
+    let (updated, after) = try await w.ipad.database.read { db in
+      (try Trip.find(trip.id).fetchOne(db), try TripIdea.find(stop.id).fetchOne(db)?.dayNumber)
+    }
+    #expect(updated?.startDate == later)
+    #expect(after == before)
+  }
+}

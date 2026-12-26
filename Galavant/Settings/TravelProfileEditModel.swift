@@ -22,6 +22,8 @@ final class TravelProfileEditModel {
 
   var sharedDraft = ""
   var overlayDraft = ""
+  private var openedShared = ""
+  private var openedOverlay = ""
 
   init(travelPartyID: TravelParty.ID) {
     self.travelPartyID = travelPartyID
@@ -33,6 +35,7 @@ final class TravelProfileEditModel {
     }) else { return }
     let profiles = TravelProfile.survivingProfiles(travelPartyID: travelPartyID, profiles: rows)
     sharedDraft = profiles.first { $0.plannerID == nil }?.preferences ?? ""
+    openedShared = sharedDraft
     loadOverlay(from: profiles)
   }
 
@@ -42,6 +45,7 @@ final class TravelProfileEditModel {
     } else {
       overlayDraft = ""
     }
+    openedOverlay = overlayDraft
   }
 
   func loadOverlay() async {
@@ -56,8 +60,10 @@ final class TravelProfileEditModel {
       (travelPartyID, self.plannerID, sharedDraft, overlayDraft)
     withErrorReporting {
       try database.write { db in
-        try TravelProfile.setPreferences(shared, travelPartyID: partyID, in: db)
-        if let plannerID {
+        if shared != openedShared {
+          try TravelProfile.setPreferences(shared, travelPartyID: partyID, in: db)
+        }
+        if let plannerID, overlay != openedOverlay {
           try TravelProfile.setPreferences(
             overlay, travelPartyID: partyID, plannerID: plannerID, in: db)
         }

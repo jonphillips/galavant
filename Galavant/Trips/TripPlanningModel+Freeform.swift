@@ -24,6 +24,11 @@ extension TripPlanningModel {
     let canEditPin = draft.stopID.map {
       calendarTimeAuthority(for: $0) == .manual
     } ?? draft.booking.canEditPin
+    if let opened = draft.opened {
+      saveEditedFreeform(draft, opened: opened, title: title, note: note, canEditPin: canEditPin)
+      destination = nil
+      return
+    }
     var savedStopID: TripIdea.ID?
     withErrorReporting {
       try database.write { db in
@@ -58,23 +63,40 @@ extension TripPlanningModel {
           }
         }
         if let savedStopID {
-          if let status = draft.booking.statusToWrite {
-            try TripIdea.setBookingStatus(status, stopID: savedStopID, in: db)
-          }
-          if canEditPin {
-            try TripIdea.setPinnedReservation(
-              draft.booking.reservationPin, stopID: savedStopID, in: db)
-          }
-          let details = draft.booking.bookingDetails
-          try TripIdea.setBookingDetails(
-            confirmationNumber: details.confirmationNumber,
-            bookingURL: details.bookingURL,
-            partySize: details.partySize,
-            stopID: savedStopID,
-            in: db)
+          try saveNewFreeformBooking(draft.booking, stopID: savedStopID, canEditPin: canEditPin, in: db)
         }
       }
     }
     destination = nil
   }
+  private func saveEditedFreeform(
+    _ draft: FreeformStopDraft, opened: TripIdea, title: String, note: String?, canEditPin: Bool
+  ) {
+    withErrorReporting {
+      try database.write { db in
+        var edited = opened
+        edited.inlineTitle = title
+        edited.inlineNote = note
+        edited.inlineLatitude = draft.coordinate?.latitude
+        edited.inlineLongitude = draft.coordinate?.longitude
+        draft.booking.applyEdits(to: &edited)
+        try TripIdea.saveEditor(opened: opened, draft: edited, editPin: canEditPin, in: db)
+      }
+    }
+  }
+
+  private func saveNewFreeformBooking(
+    _ booking: BookingFieldsDraft, stopID: TripIdea.ID, canEditPin: Bool, in db: Database
+  ) throws {
+    if let status = booking.statusToWrite {
+      try TripIdea.setBookingStatus(status, stopID: stopID, in: db)
+    }
+    if canEditPin {
+      try TripIdea.setPinnedReservation(booking.reservationPin, stopID: stopID, in: db)
+    }
+    let details = booking.bookingDetails
+    try TripIdea.setBookingDetails(confirmationNumber: details.confirmationNumber,
+      bookingURL: details.bookingURL, partySize: details.partySize, stopID: stopID, in: db)
+  }
+
 }

@@ -11,6 +11,7 @@ import GalavantSchema
 struct FreeformStopDraft: Identifiable {
   let id = UUID()
   var stopID: TripIdea.ID?
+  var opened: TripIdea? = nil
   var alternativeToStopID: TripIdea.ID?
   var title = ""
   var note = ""
@@ -88,6 +89,7 @@ struct StopTimeDraft: Identifiable {
 struct StayDraft: Identifiable {
   let id = UUID()
   var stayID: TripStay.ID?
+  var opened: TripStay? = nil
   var ideaID: Idea.ID?
   var title = ""
   var note = ""
@@ -133,6 +135,10 @@ struct BookingFieldsDraft {
   /// The opening the editor was loaded with. Save writes the field only when it changed,
   /// so an untouched row never overwrites a peer's newer value (per-field sync).
   private(set) var loadedOpeningDate: Date?
+  private let loadedConfirmationNumber: String
+  private let loadedBookingURL: String
+  private let loadedPartySize: String
+  private let loadedPin: Date?
   var confirmationNumber = ""
   var bookingURL = ""
   var partySize = ""
@@ -157,6 +163,10 @@ struct BookingFieldsDraft {
     bookingURL: String = "",
     partySize: String = ""
   ) {
+    self.loadedConfirmationNumber = confirmationNumber
+    self.loadedBookingURL = bookingURL
+    self.loadedPartySize = partySize
+    self.loadedPin = isPinned ? date : nil
     self.subject = subject
     self.explicitStatus = explicitStatus
     self.inferredStatus = inferredStatus
@@ -260,6 +270,41 @@ struct BookingFieldsDraft {
         : nil)
   }
 
+  func applyEdits(to stop: inout TripIdea) {
+    let details = bookingDetails
+    if confirmationNumber.trimmingCharacters(in: .whitespacesAndNewlines)
+      != loadedConfirmationNumber.trimmingCharacters(in: .whitespacesAndNewlines) {
+      stop.confirmationNumber = details.confirmationNumber
+    }
+    if bookingURL.trimmingCharacters(in: .whitespacesAndNewlines)
+      != loadedBookingURL.trimmingCharacters(in: .whitespacesAndNewlines) {
+      stop.bookingURL = details.bookingURL
+    }
+    if partySize.trimmingCharacters(in: .whitespacesAndNewlines)
+      != loadedPartySize.trimmingCharacters(in: .whitespacesAndNewlines) {
+      stop.partySize = details.partySize
+    }
+    if statusWasChanged { stop.bookingStatus = explicitStatus }
+    if reservationPin?.date != loadedPin { stop.pinnedDate = reservationPin?.date }
+    if openingWasChanged {
+      stop.bookingOpensAt = bookingOpeningDate
+      stop.bookingOpensForDate = bookingOpeningDate == nil ? nil : mealDate?.iso8601
+    }
+  }
+
+  func applyEdits(to stay: inout TripStay) {
+    let details = bookingDetails
+    if confirmationNumber.trimmingCharacters(in: .whitespacesAndNewlines)
+      != loadedConfirmationNumber.trimmingCharacters(in: .whitespacesAndNewlines) {
+      stay.confirmationNumber = details.confirmationNumber
+    }
+    if bookingURL.trimmingCharacters(in: .whitespacesAndNewlines)
+      != loadedBookingURL.trimmingCharacters(in: .whitespacesAndNewlines) {
+      stay.bookingURL = details.bookingURL
+    }
+    if statusWasChanged { stay.bookingStatus = explicitStatus }
+  }
+
   var footer: String? {
     let booking = resolvedBooking
     if booking.source == .evidence {
@@ -279,6 +324,7 @@ struct BookingFieldsDraft {
 /// TripIdea entry and are saved here.
 struct StopEditorDraft: Identifiable {
   var stopID: TripIdea.ID
+  var opened: TripIdea? = nil
   var stopTitle: String
   var idea: Idea?
   var note: String

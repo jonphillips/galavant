@@ -90,7 +90,7 @@ public final class PlaceEnricher {
       page: page, detections: detections, images: images, hours: resolvedHours,
       structuredHours: resolvedStructured, stamp: now.now)
     try? await database.write { db -> Void in
-      try store(results, forIdea: ideaID, in: db)
+      try store(results, forIdea: ideaID, fetchedURL: idea.url, in: db)
     }
   }
 
@@ -108,9 +108,9 @@ public final class PlaceEnricher {
   /// fetch took seconds, in which the user may have edited it or another device's
   /// enrichment may have synced in; the latter leaves nothing to do.
   nonisolated private func store(
-    _ results: FetchResults, forIdea ideaID: Idea.ID, in db: Database
+    _ results: FetchResults, forIdea ideaID: Idea.ID, fetchedURL: String, in db: Database
   ) throws {
-    guard let current = try Idea.find(ideaID).fetchOne(db), current.enrichedAt == nil
+    guard let current = try Idea.find(ideaID).fetchOne(db), current.enrichedAt == nil, current.url == fetchedURL
     else { return }
     let page = results.page
     let stamp = results.stamp
