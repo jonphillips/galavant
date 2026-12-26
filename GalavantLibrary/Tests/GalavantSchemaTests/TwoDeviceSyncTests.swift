@@ -457,4 +457,33 @@ struct TwoDeviceSyncTests {
     #expect(Set(ids) == [replacement.id])
   }
 
+  @Test func removalHandlesOneRenamedAndOneMergedDuplicate() async throws {
+    let w = try await Self.makeWorld()
+    let (a, b) = try await w.ipad.database.write { db -> (UUID, UUID) in
+      let a = Tag(id: UUID(), name: "Patio", travelPartyID: w.party)
+      let b = Tag(id: UUID(), name: "Patio", travelPartyID: w.party)
+      for tag in [a, b] {
+        try Tag.insert { Tag.Draft(tag) }.execute(db)
+        try IdeaTag.add(tagID: tag.id, to: w.idea.id, in: db)
+      }
+      return (a.id, b.id)
+    }
+    try await w.phone.database.write { db in
+      try Tag.find(a).update { $0.name = "Terrace" }.execute(db)
+      let c = Tag(id: UUID(), name: "Patio", travelPartyID: w.party)
+      try Tag.insert { Tag.Draft(c) }.execute(db)
+      try IdeaTag.where { $0.tagID.eq(b) }.update { $0.tagID = #bind(c.id) }.execute(db)
+      try Tag.find(b).delete().execute(db)
+    }
+    try await Self.sync(w.ipad, w.phone)
+    try await w.ipad.database.write { db in
+      try Idea.save(Idea.Draft(w.idea), tagNames: [], opened: Idea.Draft(w.idea),
+        openedTagNames: ["Patio"], openedTagIDs: ["Patio": [a, b]], in: db)
+    }
+    let count = try await w.ipad.database.read { db in
+      try IdeaTag.where { $0.ideaID.eq(w.idea.id) }.fetchCount(db)
+    }
+    #expect(count == 0)
+  }
+
 }
