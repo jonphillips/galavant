@@ -111,6 +111,34 @@ import Testing
     }
   }
 
+  @Test func calendarPlacementReusesOnlyAnUnlinkedStopOnTheRightDay() async throws {
+    try await withDependencies {
+      try $0.bootstrapDatabase()
+      $0.uuid = .incrementing
+    } operation: {
+      @Dependency(\.defaultDatabase) var database
+      try await database.write { db in
+        let trip = try Trip.create(name: "Trip", lengthInDays: 5, in: db)
+        let first = try TripIdea.add(Self.place, newIdeaID: UUID(), toDay: 2, of: trip.id, in: db)
+        let same = try TripIdea.add(Self.place, newIdeaID: UUID(), toDay: 2, of: trip.id, in: db)
+        #expect(same == first)
+        let later = try TripIdea.add(Self.place, newIdeaID: UUID(), toDay: 5, of: trip.id, in: db)
+        #expect(later != first)
+        #expect(try TripIdea.find(first).fetchOne(db)?.dayNumber == 2)
+        #expect(try TripIdea.find(later).fetchOne(db)?.dayNumber == 5)
+        let linked = try TripIdea.add(
+          Self.place, newIdeaID: UUID(), toDay: 5, of: trip.id, linkedStopIDs: [later], in: db)
+        #expect(linked != later)
+        let ideaID = try #require(TripIdea.find(first).fetchOne(db)?.ideaID)
+        let pending = TripIdea(id: UUID(), tripID: trip.id, ideaID: ideaID, status: .declined)
+        try TripIdea.insert { TripIdea.Draft(pending) }.execute(db)
+        let placed = try TripIdea.add(
+          Self.place, newIdeaID: UUID(), toDay: 4, of: trip.id, in: db)
+        #expect(placed == pending.id)
+      }
+    }
+  }
+
   nonisolated private static let place = Place(
     id: UUID(uuidString: "00000000-0000-0000-0000-0000000000B2")!,
     name: "Noma",

@@ -46,9 +46,11 @@ extension CalendarReconciliationModel {
       else { throw PromotionError.missingCandidate }
 
       let newIdeaID = uuid()
+      let linkedStopIDs = Set(localState.linkedStops.map(\.stopID))
       let stopID = try await database.write { db in
         try TripIdea.add(
-          place, newIdeaID: newIdeaID, toDay: constraint.dayNumber, of: trip.id, in: db)
+          place, newIdeaID: newIdeaID, toDay: constraint.dayNumber, of: trip.id,
+          linkedStopIDs: linkedStopIDs, in: db)
       }
       let updatedPlan = try await planAfterPromoting(
         stopID: stopID, tripID: trip.id, base: plan)

@@ -25,7 +25,8 @@ extension TripIdea {
   /// window and hand-written facts stand; otherwise the place becomes a new idea.
   @discardableResult
   public static func add(
-    _ place: Place, newIdeaID: Idea.ID, toDay day: Int, of tripID: Trip.ID, in db: Database
+    _ place: Place, newIdeaID: Idea.ID, toDay day: Int, of tripID: Trip.ID,
+    linkedStopIDs: Set<TripIdea.ID> = [], in db: Database
   ) throws -> TripIdea.ID {
     let travelPartyID = try TravelParty.ensureDefault(in: db).id
     let capture = IdeaCapture(
@@ -34,8 +35,20 @@ extension TripIdea {
       longitude: place.longitude, url: place.url ?? "",
       mapItemIdentifier: place.mapItemIdentifier)
     let ideaID = try Idea.resolveCapture(capture, travelPartyID: travelPartyID, in: db).ideaID
-    let stop = try pull(ideaID: ideaID, into: tripID, in: db)
-    try schedule(.day(day), stopID: stop.id, in: db)
-    return stop.id
+    let stops = try TripIdea.where { $0.tripID.eq(tripID) && $0.ideaID.eq(ideaID) }.fetchAll(db)
+      .sorted { $0.id.uuidString < $1.id.uuidString }
+    if let stop = stops.first(where: { $0.dayNumber == day && !linkedStopIDs.contains($0.id) }) {
+      return stop.id
+    }
+    if let stop = stops.first(where: { $0.dayNumber == nil && !linkedStopIDs.contains($0.id) }) {
+      try schedule(.day(day), stopID: stop.id, in: db)
+      return stop.id
+    }
+    if stops.isEmpty {
+      let stop = try pull(ideaID: ideaID, into: tripID, in: db)
+      try schedule(.day(day), stopID: stop.id, in: db)
+      return stop.id
+    }
+    return try repeatScheduled(ideaID: ideaID, into: tripID, on: .day(day), in: db).id
   }
 }
