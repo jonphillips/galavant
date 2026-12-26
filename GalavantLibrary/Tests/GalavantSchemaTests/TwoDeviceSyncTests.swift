@@ -278,7 +278,7 @@ struct TwoDeviceSyncTests {
     try await Self.sync(w.ipad, w.phone)
     // A legacy or independently edited day differs from the pin's derived day.
     try await w.ipad.database.write { db in
-      try TripIdea.find(stop.id).update { $0.dayNumber = 42 }.execute(db)
+      try TripIdea.find(stop.id).update { $0.dayNumber = #bind(42) }.execute(db)
     }
     let before = try await w.ipad.database.read { db in try TripIdea.find(stop.id).fetchOne(db)?.dayNumber }
     #expect(before == 42)
@@ -326,7 +326,7 @@ struct TwoDeviceSyncTests {
     let opened = try await w.ipad.database.read { db in try #require(try Trip.find(w.trip.id).fetchOne(db)) }
     try await w.phone.database.write { db in
       try Trip.update(Trip.Draft(opened), certainty: .someday(rank: 0), in: db)
-      try Trip.find(opened.id).update { $0.somedayRank = 5 }.execute(db)
+      try Trip.find(opened.id).update { $0.somedayRank = #bind(5) }.execute(db)
     }
     try await Self.sync(w.ipad, w.phone)
     try await w.ipad.database.write { db in
