@@ -15,6 +15,7 @@ final class SettingsModel {
   var sharedRecord: SharedRecord?
   var travelPartyID: TravelParty.ID?
   var sharedTasteSummary = "Not set"
+  var sharingAccess: TravelPartySharingAccess = .owner
 
   @ObservationIgnored @Dependency(\.defaultDatabase) private var database
   @ObservationIgnored @Dependency(\.defaultSyncEngine) private var syncEngine
@@ -27,21 +28,29 @@ final class SettingsModel {
       travelPartyID = party.id
       let shared = try await database.read { db in
         let profiles = try TravelProfile.where { $0.travelPartyID.eq(party.id) }.fetchAll(db)
-        return TravelProfile.survivingProfiles(travelPartyID: party.id, profiles: profiles)
+        let metadata = try? SyncMetadata.find(party.syncMetadataID).fetchOne(db)
+        let access = TravelPartySharingAccess.resolve(
+          ownerName: metadata?.ownerName,
+          sharedBy: metadata?.share?.owner.userIdentity.nameComponents)
+        let preferences = TravelProfile.survivingProfiles(travelPartyID: party.id, profiles: profiles)
           .first { $0.plannerID == nil }?.preferences ?? ""
+        return (preferences, access)
       }
-      let firstLine = shared
+      sharingAccess = shared.1
+      let firstLine = shared.0
         .trimmingCharacters(in: .whitespacesAndNewlines)
         .components(separatedBy: .newlines)
         .first ?? ""
       sharedTasteSummary = firstLine.isEmpty ? "Not set" : firstLine
     } catch {
       travelPartyID = nil
+      sharingAccess = .owner
       sharedTasteSummary = "Not set"
     }
   }
 
   func shareTravelPartyButtonTapped() async {
+    guard sharingAccess == .owner else { return }
     guard syncEngineAvailable else {
       reportIssue("Sync engine unavailable; sharing requires another launch")
       return
@@ -59,6 +68,26 @@ final class SettingsModel {
             .warning("TRAVEL PARTY SHARE URL: \(url.absoluteString, privacy: .public)")
         }
       #endif
+    }
+  }
+}
+
+enum TravelPartySharingAccess: Equatable {
+  case owner
+  case participant(String?)
+
+  static func resolve(ownerName: String?, sharedBy: PersonNameComponents?) -> Self {
+    guard let ownerName, ownerName != CKCurrentUserDefaultName else { return .owner }
+    let name = sharedBy.map { PersonNameComponentsFormatter.localizedString(from: $0, style: .default) }
+      .flatMap { $0.isEmpty ? nil : $0 }
+    return .participant(name)
+  }
+
+  var description: String {
+    switch self {
+    case .owner: "Share Travel Party"
+    case let .participant(name?): "Shared by \(name)"
+    case .participant(nil): "Shared with you"
     }
   }
 }

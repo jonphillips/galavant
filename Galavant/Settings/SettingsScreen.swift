@@ -41,6 +41,29 @@ struct SettingsScreen: View {
   @Environment(ChatInboxModel.self) private var chatInbox
   @Environment(ChatExportModel.self) private var chatExport
 
+  private var travelPartySharingSection: some View {
+    Section {
+      if model.sharingAccess == .owner {
+        Button {
+          Task { await model.shareTravelPartyButtonTapped() }
+        } label: {
+          Icon.travelParty.label("Share Travel Party")
+        }
+      } else {
+        Label {
+          Text(model.sharingAccess.description)
+        } icon: {
+          Icon.travelParty.image
+        }
+        .foregroundStyle(.secondary)
+      }
+    } header: {
+      Text("Travel Party")
+    } footer: {
+      Text("Invite your travel party to share the same ideas, trips, and ratings over iCloud.")
+    }
+  }
+
   var body: some View {
     Form {
       // Above Sharing so "am I actually syncing?" is the first thing Settings answers
@@ -114,17 +137,7 @@ struct SettingsScreen: View {
         .disabled(model.travelPartyID == nil)
       }
 
-      Section {
-        Button {
-          Task { await model.shareTravelPartyButtonTapped() }
-        } label: {
-          Icon.travelParty.label("Share Travel Party")
-        }
-      } header: {
-        Text("Travel Party")
-      } footer: {
-        Text("Invite your travel party to share the same ideas, trips, and ratings over iCloud.")
-      }
+      travelPartySharingSection
 
       backupSection
 

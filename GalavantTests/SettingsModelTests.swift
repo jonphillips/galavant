@@ -1,3 +1,4 @@
+import CloudKit
 import Dependencies
 import DependenciesTestSupport
 import Foundation
@@ -13,6 +14,18 @@ struct SettingsModelTests {
   @Dependency(\.defaultDatabase) private var database
 
   @Shared(.appStorage("currentPlannerID")) private var currentPlannerIDString = ""
+
+  @Test func sharingAccessUsesRecordOwnerAndHandlesMissingNames() {
+    var name = PersonNameComponents()
+    name.givenName = "Jon"
+    name.familyName = "Phillips"
+    #expect(TravelPartySharingAccess.resolve(ownerName: nil, sharedBy: nil) == .owner)
+    #expect(TravelPartySharingAccess.resolve(ownerName: CKCurrentUserDefaultName, sharedBy: name) == .owner)
+    #expect(TravelPartySharingAccess.resolve(ownerName: "other", sharedBy: nil) == .participant(nil))
+    let access = TravelPartySharingAccess.resolve(ownerName: "other", sharedBy: name)
+    #expect(access.description.contains("Jon"))
+    #expect(TravelPartySharingAccess.participant(nil).description == "Shared with you")
+  }
 
   @Test @MainActor
   func refreshTravelProfileUsesLowestIDSharedRow() async throws {
