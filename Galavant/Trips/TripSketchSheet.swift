@@ -187,7 +187,7 @@ struct TripSketchSheet: View {
           get: { sketch.spans.first { $0.days.contains(day) }?.regionID },
           set: { newRegionID in
             let previous = sketch
-              sketch.assign(newRegionID, toDays: day...day)
+            sketch.assign(newRegionID, toDays: day...day)
             model.persistSketch(sketch, replacing: previous, assigning: day...day)
           })
       ) {

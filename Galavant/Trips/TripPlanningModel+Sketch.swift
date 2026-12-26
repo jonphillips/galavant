@@ -33,7 +33,8 @@ extension TripPlanningModel {
     return regions.first { $0.id == id }
   }
 
-  /// Apply the days edited in the sketch to the current stored layout.
+  /// Apply the days edited in the sketch to the current stored layout. Regions left past the trip's
+  /// end by the trip form are dropped, so a day the sketch adds back starts unassigned.
   func persistSketch(_ sketch: TripSketch, replacing previous: TripSketch, assigning days: ClosedRange<Int>? = nil) {
     let tripID = tripID
     let length = sketch.lengthInDays
@@ -41,22 +42,20 @@ extension TripPlanningModel {
     let after = sketch.assignments()
     withErrorReporting {
       try database.write { db in
-        if length != previous.lengthInDays {
-          try Trip.setLength(length, tripID: tripID, in: db)
+        guard let storedLength = try Trip.find(tripID).fetchOne(db)?.lengthInDays else { return }
+        let currentLength = length == previous.lengthInDays ? storedLength : length
+        if currentLength != storedLength {
+          try Trip.setLength(currentLength, tripID: tripID, in: db)
         }
-        guard let storedTrip = try Trip.find(tripID).fetchOne(db) else { return }
-        let currentLength = storedTrip.lengthInDays
         let rows = try TripDayRegion.where { $0.tripID.eq(tripID) }.fetchAll(db)
         var current = Dictionary(uniqueKeysWithValues: TripDayRegion.converged(rows)
           .map { ($0.dayNumber, $0.regionID) })
+          .filter { $0.key <= min(storedLength, currentLength) }
         for day in Set(before.keys).union(after.keys) where day >= 1 && day <= currentLength && before[day] != after[day] {
           current[day] = after[day]
         }
         if let days {
           for day in days where day >= 1 && day <= currentLength { current[day] = after[day] }
-        }
-        if length < previous.lengthInDays {
-          current = current.filter { $0.key <= length }
         }
         try TripDayRegion.replaceAssignments(current, forTrip: tripID, in: db)
       }

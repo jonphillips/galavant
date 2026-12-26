@@ -488,7 +488,7 @@ struct TwoDeviceSyncTests {
 
   // MARK: a day's region
 
-  @Test func sameDayRegionSetOnTwoDevicesDiverges() async throws {
+  @Test func sameDayRegionSetOnTwoDevicesConverges() async throws {
     let w = try await Self.makeWorld()
     let (tripID, regions) = (w.trip.id, w.regions)
     // Both shape the trip before their changes reach each other (TripPlanningModel.persistSketch).
@@ -519,8 +519,8 @@ struct TwoDeviceSyncTests {
     #expect(shown(ipad).header == shown(ipad).sketch, "itinerary and Shape Trip disagree on one device")
   }
 
-  /// One device edits day 1, the other day 5: the edits don't conflict, but every day is rewritten.
-  @Test func editingDifferentDaysDuplicatesTheWholeLayout() async throws {
+  /// One device edits day 1, the other day 5: both edits are kept, one row a day.
+  @Test func editingDifferentDaysKeepsBothEdits() async throws {
     let w = try await Self.makeWorld()
     let (tripID, regions) = (w.trip.id, w.regions)
     try await Self.at(25) {
@@ -553,7 +553,7 @@ struct TwoDeviceSyncTests {
 
   // MARK: region photo
 
-  @Test func regionPhotoPickedOnTwoDevicesDiverges() async throws {
+  @Test func regionPhotoPickedOnTwoDevicesShowsTheSamePhoto() async throws {
     let w = try await Self.makeWorld()
     let regionID = w.regions[0].id
     for (device, url, time) in [(w.ipad, "ipad", Int64(30)), (w.phone, "phone", 31)] {
@@ -579,7 +579,7 @@ struct TwoDeviceSyncTests {
 
   // MARK: pulled twice
 
-  @Test func ideaPulledOnTwoDevicesIsOnTheTripTwice() async throws {
+  @Test func ideaPulledOnTwoDevicesIsOnTheTripOnce() async throws {
     let w = try await Self.makeWorld()
     let (tripID, ideaID) = (w.trip.id, w.idea.id)
     for (device, time) in [(w.ipad, Int64(30)), (w.phone, 31)] {
@@ -597,7 +597,6 @@ struct TwoDeviceSyncTests {
     let left = try await w.ipad.database.read { db in try TripIdea.where { $0.tripID.eq(tripID) }.fetchCount(db) }
     #expect(left == 0)
   }
-
 
   @Test func pulledIdeaCanBeRemovedAndPulledAgainOnTheOtherDevice() async throws {
     let w = try await Self.makeWorld()
@@ -746,6 +745,7 @@ struct TwoDeviceSyncTests {
       #expect(rows.map(MichelinDistinction.init(evaluation:)) == [picks[0]])
     }
   }
+
   @Test func reselectingAnExistingRatingConvergesAndEqualTimesUseLowestID() async throws {
     let w = try await Self.makeWorld()
     let ideaID = w.idea.id
@@ -776,5 +776,4 @@ struct TwoDeviceSyncTests {
       #expect(saved.map(MichelinDistinction.init(evaluation:)) == [.stars(1)])
     }
   }
-
 }

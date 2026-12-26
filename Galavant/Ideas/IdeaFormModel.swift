@@ -193,7 +193,10 @@ final class IdeaFormModel {
     return choices.contains(manualRating) ? choices : choices + [manualRating]
   }
 
+  /// A rating you just picked follows the kind. A saved one stays as it is until you pick another,
+  /// so the picker never shows a rating that Save won't write.
   func ratingKindChanged(to kind: IdeaKind?) {
+    guard pickedManualRating else { return }
     switch manualRating {
     case let .stars(count), let .keys(count):
       manualRating = kind == .stay ? .keys(count) : .stars(count)

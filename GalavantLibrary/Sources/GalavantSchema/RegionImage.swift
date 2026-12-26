@@ -82,7 +82,3 @@ extension RegionImage {
     try RegionImage.where { $0.regionID.eq(regionID) }.delete().execute(db)
   }
 }
-
-public enum RegionImageError: Error {
-  case creationFailed
-}
