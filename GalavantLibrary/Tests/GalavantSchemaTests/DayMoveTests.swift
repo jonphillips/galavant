@@ -78,6 +78,30 @@ import Testing
 
 @Suite(.dependencies { try $0.bootstrapDatabase() })
 struct TripMoveDayDatabaseTests {
+  @Test func movedRegionsKeepTheirDaySlotsAndHandleLegacyIDs() async throws {
+    try await database.write { db in
+      let party = try TravelParty.ensureDefault(in: db)
+      let regions = ["North", "South", "West"].map {
+        MapRegion(id: UUID(), name: $0, centerLatitude: 1, centerLongitude: 1,
+          latitudeDelta: 1, longitudeDelta: 1, travelPartyID: party.id)
+      }
+      for region in regions { try MapRegion.insert { region }.execute(db) }
+      let trip = try Trip.create(name: "Trip", lengthInDays: 4, in: db)
+      try TripDayRegion.replaceAssignments(
+        [1: regions[0].id, 2: regions[1].id, 3: regions[2].id], forTrip: trip.id, in: db)
+      let legacyID = try #require(try TripDayRegion.where { $0.tripID.eq(trip.id) && $0.dayNumber.eq(1) }.fetchOne(db)?.id)
+      try Trip.moveDay(DayMove(from: 1, to: 3), tripID: trip.id, now: date(2027, 1, 1), in: db)
+      try TripDayRegion.setRegion(regions[0].id, forTrip: trip.id, day: 1, in: db)
+      #expect(try TripDayRegion.regionID(forTrip: trip.id, day: 2, in: db) == regions[2].id)
+      #expect(try TripDayRegion.regionID(forTrip: trip.id, day: 3, in: db) == regions[0].id)
+      // Simulate an older build moving the derived day-one row to day four.
+      try TripDayRegion.find(legacyID).update { $0.dayNumber = 4 }.execute(db)
+      try TripDayRegion.setRegion(regions[1].id, forTrip: trip.id, day: 1, in: db)
+      #expect(try TripDayRegion.regionID(forTrip: trip.id, day: 4, in: db) == regions[0].id)
+      #expect(try TripDayRegion.regionID(forTrip: trip.id, day: 1, in: db) == regions[1].id)
+    }
+  }
+
   @Dependency(\.defaultDatabase) var database
 
   @Test("Moving a day carries stops and design rows, keeps derived ids, and leaves stays alone")

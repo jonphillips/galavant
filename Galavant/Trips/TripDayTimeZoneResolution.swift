@@ -55,7 +55,7 @@ enum TripDayTimeZoneResolution {
   ) async -> [DayNumber: TimeZone] {
     var regionZones: [DayNumber: TimeZone] = [:]
     var zonesByRegionID: [MapRegion.ID: TimeZone] = [:]
-    for assignment in assignments {
+    for assignment in TripDayRegion.converged(assignments) {
       if let zone = zonesByRegionID[assignment.regionID] {
         regionZones[assignment.dayNumber] = zone
       } else if let region = regionsByID[assignment.regionID],

@@ -200,6 +200,22 @@ public enum CalendarReconciliationFingerprint {
       "calendar-ignored-event-v1|\(tripID.uuidString)|\(sourceIdentityHash)"))
   }
 
+  static func dayRegionID(tripID: Trip.ID, day: DayNumber) -> UUID {
+    uuid(from: digest("trip-day-region-v1|\(tripID.uuidString)|\(day)"))
+  }
+
+  static func pulledIdeaID(tripID: Trip.ID, ideaID: Idea.ID) -> UUID {
+    uuid(from: digest("trip-pulled-idea-v1|\(tripID.uuidString)|\(ideaID.uuidString)"))
+  }
+
+  static func regionImageID(regionID: MapRegion.ID) -> UUID {
+    uuid(from: digest("region-image-v1|\(regionID.uuidString)"))
+  }
+
+  static func manualMichelinID(ideaID: Idea.ID) -> UUID {
+    uuid(from: digest("manual-michelin-v1|\(ideaID.uuidString)"))
+  }
+
   static func timeZoneID(tripID: Trip.ID, day: DayNumber) -> UUID {
     uuid(from: digest("calendar-day-time-zone-v1|\(tripID.uuidString)|\(day)"))
   }

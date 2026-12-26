@@ -28,64 +28,58 @@ public struct TripDayRegion: Identifiable, Equatable, Sendable {
 }
 
 extension TripDayRegion {
-  /// The region assigned to a trip's day, if any.
-  public static func regionID(
-    forTrip tripID: Trip.ID, day: Int, in db: Database
-  ) throws -> MapRegion.ID? {
-    try TripDayRegion
-      .where { $0.tripID.eq(tripID) && $0.dayNumber.eq(day) }
-      .fetchAll(db)
-      .first?
-      .regionID
+  /// Intentionally lossy projection that drops duplicate assignments, keeping the lowest ID.
+  public static func converged(_ rows: [Self]) -> [Self] {
+    rows.convergingByKey { DayKey(tripID: $0.tripID, day: $0.dayNumber) }.survivors
   }
 
-  /// Set (or, with `nil`, clear) a day's region — replacing any existing
-  /// assignment for that `(trip, day)` so at most one row survives. The day-header
-  /// region menu's save.
+  public static func regionID(forTrip tripID: Trip.ID, day: Int, in db: Database) throws -> MapRegion.ID? {
+    let rows = try Self.where { $0.tripID.eq(tripID) && $0.dayNumber.eq(day) }.fetchAll(db)
+    return converged(rows).first?.regionID
+  }
+
   public static func setRegion(
-    _ regionID: MapRegion.ID?,
-    forTrip tripID: Trip.ID,
-    day: Int,
-    in db: Database
+    _ regionID: MapRegion.ID?, forTrip tripID: Trip.ID, day: Int, in db: Database
   ) throws {
-    try TripDayRegion
-      .where { $0.tripID.eq(tripID) && $0.dayNumber.eq(day) }
-      .delete()
-      .execute(db)
-    if let regionID {
-      try TripDayRegion.insert {
-        TripDayRegion.Draft(
-          TripDayRegion(id: UUID(), tripID: tripID, dayNumber: day, regionID: regionID)
-        )
-      }
-      .execute(db)
-    }
+    var assignments = Dictionary(uniqueKeysWithValues: converged(
+      try Self.where { $0.tripID.eq(tripID) }.fetchAll(db)
+    ).map { ($0.dayNumber, $0.regionID) })
+    assignments[day] = regionID
+    try replaceAssignments(assignments, forTrip: tripID, in: db)
   }
 
-  /// Reconcile a trip's *whole* per-day region layout to exactly `assignments`
-  /// (day → region) in one transaction — the trip-sketch save. Every existing row
-  /// for the trip is dropped and only the listed days re-inserted, so a day cleared
-  /// in the sketch, and any orphan day past a shortened length, simply falls away.
-  /// At household scale (≤60 days) rewriting the layout wholesale is trivial and
-  /// leaves no diffing bug surface. Converges on the same rows the per-day
-  /// `setRegion` writes, so the sketch and the day-header chip never disagree.
+  /// Reconcile the layout, preserving unchanged rows and existing identities.
   public static func replaceAssignments(
-    _ assignments: [Int: MapRegion.ID],
-    forTrip tripID: Trip.ID,
-    in db: Database
+    _ assignments: [Int: MapRegion.ID], forTrip tripID: Trip.ID, in db: Database
   ) throws {
-    try TripDayRegion
-      .where { $0.tripID.eq(tripID) }
-      .delete()
-      .execute(db)
-    for day in assignments.keys.sorted() {
-      guard let regionID = assignments[day] else { continue }
-      try TripDayRegion.insert {
-        TripDayRegion.Draft(
-          TripDayRegion(id: UUID(), tripID: tripID, dayNumber: day, regionID: regionID)
-        )
+    let rows = try Self.where { $0.tripID.eq(tripID) }.fetchAll(db)
+    let converged = rows.convergingByKey(\.dayNumber)
+    for loser in converged.losers {
+      try Self.find(loser.id).delete().execute(db)
+    }
+    let existing = Dictionary(uniqueKeysWithValues: converged.survivors.map { ($0.dayNumber, $0) })
+    for (day, row) in existing {
+      guard let regionID = assignments[day] else {
+        try Self.find(row.id).delete().execute(db)
+        continue
       }
-      .execute(db)
+      if row.regionID != regionID {
+        try Self.find(row.id).update { $0.regionID = #bind(regionID) }.execute(db)
+      }
+    }
+    for day in assignments.keys.sorted() where existing[day] == nil {
+      guard let regionID = assignments[day] else { continue }
+      let derived = CalendarReconciliationFingerprint.dayRegionID(tripID: tripID, day: day)
+      // Older builds could move an assignment while retaining its original ID.
+      let id = try Self.find(derived).fetchOne(db) == nil ? derived : UUID()
+      try Self.insert {
+        Self.Draft(Self(id: id, tripID: tripID, dayNumber: day, regionID: regionID))
+      }.execute(db)
     }
   }
+}
+
+private struct DayKey: Hashable {
+  var tripID: Trip.ID
+  var day: Int
 }

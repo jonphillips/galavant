@@ -55,44 +55,46 @@ public struct RegionImage: Identifiable, Equatable, Sendable {
 }
 
 extension RegionImage {
-  /// Set (replace) a region's romance photo. A region carries at most one, so this
-  /// deletes any existing row for the region before inserting — a re-pick swaps the
-  /// image rather than accumulating.
+  /// Set the winning photo in place and remove any duplicate rows.
   @discardableResult
   public static func set(
-    regionID: MapRegion.ID,
-    display: Data,
-    thumbnail: Data,
-    sourceURL: String? = nil,
-    photographerName: String? = nil,
-    photographerUsername: String? = nil,
-    id: UUID,
-    in db: Database
+    regionID: MapRegion.ID, display: Data, thumbnail: Data,
+    sourceURL: String? = nil, photographerName: String? = nil,
+    photographerUsername: String? = nil, in db: Database
   ) throws -> RegionImage {
-    try RegionImage.where { $0.regionID.eq(regionID) }.delete().execute(db)
-    try RegionImage.insert {
-      RegionImage.Draft(
-        RegionImage(
-          id: id,
-          regionID: regionID,
-          display: display,
-          thumbnail: thumbnail,
-          sourceURL: sourceURL,
-          photographerName: photographerName,
-          photographerUsername: photographerUsername
-        )
-      )
+    let rows = try Self.where { $0.regionID.eq(regionID) }.fetchAll(db)
+      .convergingByKey { _ in true }
+    for loser in rows.losers {
+      try Self.find(loser.id).delete().execute(db)
     }
-    .execute(db)
-    guard let created = try RegionImage.find(id).fetchOne(db) else {
-      throw RegionImageError.creationFailed
+    if let existing = rows.survivors.first {
+      let updated = Self(
+        id: existing.id, regionID: regionID, display: display, thumbnail: thumbnail,
+        sourceURL: sourceURL, photographerName: photographerName,
+        photographerUsername: photographerUsername)
+      if updated != existing {
+        try Self.find(existing.id).update {
+          $0.display = #bind(display)
+          $0.thumbnail = #bind(thumbnail)
+          $0.sourceURL = #bind(sourceURL)
+          $0.photographerName = #bind(photographerName)
+          $0.photographerUsername = #bind(photographerUsername)
+        }.execute(db)
+      }
+      return updated
     }
-    return created
+    let derived = CalendarReconciliationFingerprint.regionImageID(regionID: regionID)
+    let id = try Self.find(derived).fetchOne(db) == nil ? derived : UUID()
+    let image = Self(id: id, regionID: regionID, display: display, thumbnail: thumbnail,
+      sourceURL: sourceURL, photographerName: photographerName,
+      photographerUsername: photographerUsername)
+    try Self.insert { Self.Draft(image) }.execute(db)
+    return image
   }
 
-  /// The region's romance photo, if it has one.
   public static func image(forRegion regionID: MapRegion.ID, in db: Database) throws -> RegionImage? {
-    try RegionImage.where { $0.regionID.eq(regionID) }.fetchAll(db).first
+    try Self.where { $0.regionID.eq(regionID) }.fetchAll(db)
+      .convergingByKey { _ in true }.survivors.first
   }
 
   /// Remove a region's romance photo (back to no image).

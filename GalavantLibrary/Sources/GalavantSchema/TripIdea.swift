@@ -432,54 +432,6 @@ extension TripIdea {
   }
 }
 
-public enum TripRationaleBackfill {
-  /// Return the rationale to write, or nil when history cannot safely reconstruct it.
-  public static func update(
-    for stop: TripIdea, from candidate: TripCandidate, priorityOutOf: Int? = nil
-  ) -> TripRationale? {
-    var visit = stop.rationaleVisit
-    var why = stop.rationaleWhy
-    var fit = stop.rationaleFit
-    var note = stop.inlineNote
-    var didUpdate = false
-
-    if stop.rationaleVisit == nil, stop.rationaleWhy == nil, stop.rationaleFit == nil {
-      let oldNote = stop.inlineNote?.trimmingCharacters(in: .whitespacesAndNewlines)
-      let oldRationale = candidate.rationale?.trimmingCharacters(in: .whitespacesAndNewlines)
-      if oldNote == oldRationale || (stop.inlineNote == nil && candidate.visit != nil) {
-        visit = candidate.visit
-        why = candidate.why
-        fit = candidate.fit
-        note = nil
-        didUpdate = true
-      }
-    }
-
-    var priority = stop.rationalePriority
-    var savedPriorityOutOf = stop.rationalePriorityOutOf
-    var savedPriorityList = stop.rationalePriorityList
-    if priority == nil, let candidatePriority = candidate.priority {
-      priority = candidatePriority
-      savedPriorityOutOf = priorityOutOf
-      savedPriorityList = candidate.list
-      didUpdate = true
-    } else if priority == candidate.priority,
-      priority != nil,
-      savedPriorityOutOf == priorityOutOf,
-      savedPriorityList == nil,
-      let candidateList = candidate.list
-    {
-      savedPriorityList = candidateList
-      didUpdate = true
-    }
-
-    guard didUpdate else { return nil }
-    return TripRationale(
-      visit: visit, why: why, fit: fit, priority: priority,
-      priorityOutOf: savedPriorityOutOf, priorityList: savedPriorityList, note: note)
-  }
-}
-
 /// A confirmed reservation's absolute-date pin (docs/trip-time-model.md §4).
 /// Booking details are stored separately through `setBookingDetails`.
 public struct ReservationPin: Equatable, Sendable {

@@ -2,6 +2,48 @@ import Foundation
 import SQLiteData
 
 extension IdeaEvaluation {
+  /// Manual Michelin rows share one slot, including the legacy source name.
+  public static func manualMichelinRows(for ideaID: Idea.ID, in db: Database) throws -> [Self] {
+    try Self.where { $0.ideaID.eq(ideaID) }.fetchAll(db)
+      .filter {
+        $0.confidence == .manual && $0.canonicalSourceName == MichelinDistinction.sourceName
+          && [.stars, .badge, .recommendation].contains($0.kind)
+      }
+      .sorted { $0.id.uuidString < $1.id.uuidString }
+  }
+
+  public static func setManualMichelin(
+    _ rating: MichelinDistinction, for ideaID: Idea.ID, in db: Database
+  ) throws {
+    guard let idea = try Idea.find(ideaID).fetchOne(db), let partyID = idea.travelPartyID
+    else { return }
+    let rows = try manualMichelinRows(for: ideaID, in: db)
+    guard let fields = rating.evaluationFields else {
+      for row in rows { try remove(evaluationID: row.id, in: db) }
+      return
+    }
+    if let existing = rows.first {
+      for row in rows.dropFirst() { try remove(evaluationID: row.id, in: db) }
+      try IdeaEvaluation.find(existing.id).update {
+        $0.sourceName = #bind(MichelinDistinction.sourceName)
+        $0.kind = #bind(fields.kind)
+        $0.nativeValueText = #bind(fields.text)
+        $0.nativeDisplay = #bind(fields.display)
+        $0.nativeValueNumber = #bind(fields.number)
+        $0.nativeValueMax = #bind(fields.maximum)
+        $0.staleness = #bind(EvaluationStaleness.current)
+      }.execute(db)
+    } else {
+      let derived = CalendarReconciliationFingerprint.manualMichelinID(ideaID: ideaID)
+      let id = try find(derived).fetchOne(db) == nil ? derived : UUID()
+      try create(
+        travelPartyID: partyID, ideaID: ideaID, sourceName: MichelinDistinction.sourceName,
+        kind: fields.kind, nativeValueText: fields.text, nativeDisplay: fields.display,
+        nativeValueNumber: fields.number, nativeValueMax: fields.maximum,
+        confidence: .manual, staleness: .current, id: id, in: db)
+    }
+  }
+
   // MARK: - Write ops (ADR-0015)
 
   /// The record ID of a judgment read off a source, derived from the idea and what the

@@ -248,13 +248,14 @@ extension TripIdea {
   ) throws -> TripIdea {
     let existing = try TripIdea
       .where { $0.tripID.eq(tripID) && $0.ideaID.eq(ideaID) }
-      .fetchOne(db)
+      .fetchAll(db).convergingByKey { _ in true }.survivors.first
     if let existing {
       guard existing.status == .declined else { return existing }
       try setStatus(status, ideaID: ideaID, tripID: tripID, in: db)
       return try TripIdea.find(existing.id).fetchOne(db) ?? existing
     }
-    let id = UUID()
+    let derived = CalendarReconciliationFingerprint.pulledIdeaID(tripID: tripID, ideaID: ideaID)
+    let id = try TripIdea.find(derived).fetchOne(db) == nil ? derived : UUID()
     try TripIdea.insert {
       TripIdea.Draft(TripIdea(id: id, tripID: tripID, ideaID: ideaID, status: status))
     }

@@ -91,10 +91,12 @@ extension Trip {
       guard let oldDay = stop.dayNumber, let newDay = mapping[oldDay] else { continue }
       try TripIdea.find(stop.id).update { $0.dayNumber = #bind(newDay) }.execute(db)
     }
-    for region in dayRegions where mapping[region.dayNumber] != nil {
-      guard let day = mapping[region.dayNumber] else { continue }
-      try TripDayRegion.find(region.id).update { $0.dayNumber = #bind(day) }.execute(db)
-    }
+    let regionsByDay = Dictionary(uniqueKeysWithValues: TripDayRegion.converged(dayRegions)
+      .map { ($0.dayNumber, $0.regionID) })
+    var movedRegions = regionsByDay
+    for source in mapping.keys { movedRegions[source] = nil }
+    for (source, destination) in mapping { movedRegions[destination] = regionsByDay[source] }
+    try TripDayRegion.replaceAssignments(movedRegions, forTrip: tripID, in: db)
 
     try moveDesignRows(
       mapping: mapping, tripID: tripID, notes: dayNotes, timeZones: dayTimeZones, in: db)

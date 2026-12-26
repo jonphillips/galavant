@@ -33,17 +33,27 @@ extension TripPlanningModel {
     return regions.first { $0.id == id }
   }
 
-  /// Persist a whole sketch — its length and its per-day region layout — in one
-  /// transaction. `replaceAssignments` rewrites the layout wholesale, so a cleared
-  /// day and a day orphaned past a shortened length both fall away here.
-  func persistSketch(_ sketch: TripSketch) {
+  /// Apply the days edited in the sketch to the current stored layout.
+  func persistSketch(_ sketch: TripSketch, replacing previous: TripSketch) {
     let tripID = tripID
     let length = sketch.lengthInDays
-    let assignments = sketch.assignments()
+    let before = previous.assignments()
+    let after = sketch.assignments()
     withErrorReporting {
       try database.write { db in
-        try Trip.setLength(length, tripID: tripID, in: db)
-        try TripDayRegion.replaceAssignments(assignments, forTrip: tripID, in: db)
+        if length != previous.lengthInDays {
+          try Trip.setLength(length, tripID: tripID, in: db)
+        }
+        let rows = try TripDayRegion.where { $0.tripID.eq(tripID) }.fetchAll(db)
+        var current = Dictionary(uniqueKeysWithValues: TripDayRegion.converged(rows)
+          .map { ($0.dayNumber, $0.regionID) })
+        for day in Set(before.keys).union(after.keys) where before[day] != after[day] {
+          current[day] = after[day]
+        }
+        if length < previous.lengthInDays {
+          current = current.filter { $0.key <= length }
+        }
+        try TripDayRegion.replaceAssignments(current, forTrip: tripID, in: db)
       }
     }
   }
