@@ -58,7 +58,6 @@ extension TripPlanningModel {
     guard case let .freeform(title, note, coordinate) = stop.content else { return }
     destination = .freeformStop(
       FreeformStopDraft(
-        stopID: stop.id,
         opened: stop.entry,
         title: title,
         note: note ?? "",
@@ -80,7 +79,7 @@ extension TripPlanningModel {
   func stopEditorDraft(for stop: ResolvedStop) -> StopEditorDraft? {
     guard let idea = stop.idea else { return nil }
     return StopEditorDraft(
-      stopID: stop.id, opened: stop.entry, stopTitle: stop.content.title, idea: idea,
+      opened: stop.entry, stopTitle: stop.content.title, idea: idea,
       note: stop.entry.inlineNote ?? "", booking: bookingFields(for: stop))
   }
 
@@ -89,35 +88,12 @@ extension TripPlanningModel {
     let note = draft.note.trimmingCharacters(in: .whitespacesAndNewlines)
     withErrorReporting {
       try database.write { db in
-        if let opened = draft.opened {
-          var edited = opened
-          edited.inlineNote = note.isEmpty ? nil : note
-          draft.booking.applyEdits(to: &edited)
-          try TripIdea.saveEditor(opened: opened, draft: edited,
-            editPin: calendarTimeAuthority(for: draft.stopID) == .manual, in: db)
-          return
-        }
-        try TripIdea.setInlineNote(stopID: draft.stopID, note: note, in: db)
-        if let status = draft.booking.statusToWrite {
-          try TripIdea.setBookingStatus(status, stopID: draft.stopID, in: db)
-        }
-        if calendarTimeAuthority(for: draft.stopID) == .manual {
-          try TripIdea.setPinnedReservation(
-            draft.booking.reservationPin, stopID: draft.stopID, in: db)
-        }
-        let details = draft.booking.bookingDetails
-        try TripIdea.setBookingDetails(
-          confirmationNumber: details.confirmationNumber,
-          bookingURL: details.bookingURL,
-          partySize: details.partySize,
-          stopID: draft.stopID,
-          in: db)
-        if draft.booking.openingWasChanged {
-          try TripIdea.setBookingOpensAt(
-            draft.booking.bookingOpeningDate,
-            mealDate: draft.booking.mealDate,
-            stopID: draft.stopID, in: db)
-        }
+        var edited = draft.opened
+        edited.inlineNote = note.isEmpty ? nil : note
+        draft.booking.applyEdits(to: &edited)
+        try TripIdea.saveEditor(
+          opened: draft.opened, draft: edited,
+          editPin: calendarTimeAuthority(for: draft.stopID) == .manual, in: db)
       }
     }
     destination = nil
@@ -144,7 +120,7 @@ extension TripPlanningModel {
       title = t
     }
     destination = .stay(StayDraft(
-      stayID: stay.id, opened: stay, ideaID: stay.ideaID,
+      opened: stay, ideaID: stay.ideaID,
       title: title, note: resolved.note ?? "",
       checkInDay: stay.checkInDay, checkOutDay: stay.checkOutDay,
       checkInTime: stay.checkInTime, checkOutTime: stay.checkOutTime,
@@ -169,16 +145,7 @@ extension TripPlanningModel {
     withErrorReporting {
       try database.write { db in
         var savedStayID: TripStay.ID?
-        if let stayID = draft.stayID {
-          savedStayID = stayID
-          try TripStay.edit(
-            stayID: stayID, ideaID: draft.ideaID,
-            title: title.isEmpty ? nil : title, note: note,
-            checkInDay: draft.checkInDay, checkOutDay: draft.checkOutDay,
-            checkInTime: draft.checkInTime, checkOutTime: draft.checkOutTime,
-            plannedCheckInTime: draft.plannedCheckInTime,
-            plannedCheckOutTime: draft.plannedCheckOutTime, in: db)
-        } else if let ideaID = draft.ideaID {
+        if let ideaID = draft.ideaID {
           let stayID = try TripStay.create(
             tripID: tripID, ideaID: ideaID, note: note,
             checkInDay: draft.checkInDay, checkOutDay: draft.checkOutDay,

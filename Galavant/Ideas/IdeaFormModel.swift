@@ -17,7 +17,6 @@ final class IdeaFormModel {
 
   var draft: Idea.Draft
   private var opened: Idea.Draft
-  private var openedTagNames: [String] = []
   private var openedTagIDs: [String: Set<Tag.ID>] = [:]
   var tagNames: [String] = []
   /// The hand-editable structured weekday hours (ADR-0029 §5), decoded from the draft.
@@ -508,7 +507,7 @@ final class IdeaFormModel {
     return withErrorReporting {
       try database.write { db in
         try Idea.save(draft, tagNames: tagNames, opened: opened.id == nil ? nil : opened,
-          openedTagNames: openedTagNames, openedTagIDs: openedTagIDs, in: db)
+          openedTagIDs: openedTagIDs, in: db)
       }
     }
   }
@@ -550,7 +549,6 @@ extension IdeaFormModel {
         tagNames = loadedNames
       }
       openedTagIDs = Dictionary(uniqueKeysWithValues: selections)
-      openedTagNames = loadedNames
     }
   }
 }

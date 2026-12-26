@@ -32,16 +32,7 @@ extension TripPlanningModel {
     var savedStopID: TripIdea.ID?
     withErrorReporting {
       try database.write { db in
-        if let stopID = draft.stopID {
-          savedStopID = stopID
-          try TripIdea.editFreeform(
-            stopID: stopID,
-            title: title,
-            note: note,
-            latitude: draft.coordinate?.latitude,
-            longitude: draft.coordinate?.longitude,
-            in: db)
-        } else if let targetStopID = draft.alternativeToStopID {
+        if let targetStopID = draft.alternativeToStopID {
           savedStopID = try TripIdea.addFreeformAlternative(
             title: title,
             note: note,

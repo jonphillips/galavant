@@ -127,7 +127,7 @@ struct TwoDeviceSyncTests {
       try await w.ipad.database.write { db in
         var draft = Idea.Draft(opened)
         draft.phone = "555"
-        try Idea.save(draft, tagNames: [], opened: Idea.Draft(opened), openedTagNames: [], in: db)
+        try Idea.save(draft, tagNames: [], opened: Idea.Draft(opened), openedTagIDs: [:], in: db)
       }
     }
     try await Self.at(60) { try await Self.sync(w.ipad, w.phone) }
@@ -212,7 +212,7 @@ struct TwoDeviceSyncTests {
     try await Self.at(33) {
       try await w.ipad.database.write { db in
         try Idea.save(Idea.Draft(w.idea), tagNames: [], opened: Idea.Draft(w.idea),
-          openedTagNames: ["Old"], in: db)
+          openedTagIDs: ["Old": [oldTag]], in: db)
         try TripRegion.setRegions(
           mergeSelection(opened: [w.regions[0].id], draft: [],
             current: Set(try TripRegion.regionIDs(forTrip: tripID, in: db))),
@@ -310,9 +310,9 @@ struct TwoDeviceSyncTests {
       return other
     }
     try await Self.sync(w.ipad, w.phone)
-    try await w.ipad.database.write { db in
+    _ = try await w.ipad.database.write { db in
       try Idea.save(Idea.Draft(w.idea), tagNames: [], opened: Idea.Draft(w.idea),
-        openedTagNames: ["Old"], openedTagIDs: ["Old": [tag.id]], in: db)
+        openedTagIDs: ["Old": [tag.id]], in: db)
     }
     try await Self.sync(w.ipad, w.phone)
     let ids = try await w.phone.database.read { db in
@@ -378,9 +378,9 @@ struct TwoDeviceSyncTests {
     try await w.ipad.database.write { db in
       try Tag.insert { Tag.Draft(Tag(id: winningID, name: "Patio", travelPartyID: w.party)) }.execute(db)
     }
-    try await w.ipad.database.write { db in
+    _ = try await w.ipad.database.write { db in
       try Idea.save(Idea.Draft(w.idea), tagNames: ["Outdoor"], opened: Idea.Draft(w.idea),
-        openedTagNames: ["Patio"], openedTagIDs: ["Patio": [losingID]], in: db)
+        openedTagIDs: ["Patio": [losingID]], in: db)
     }
     let tags = try await w.ipad.database.read { db in
       try IdeaTag.where { $0.ideaID.eq(w.idea.id) }.fetchAll(db).compactMap { try Tag.find($0.tagID).fetchOne(db)?.name }
@@ -398,9 +398,9 @@ struct TwoDeviceSyncTests {
       try IdeaTag.add(tagID: first, to: w.idea.id, in: db)
       return (first, second)
     }
-    try await w.ipad.database.write { db in
+    _ = try await w.ipad.database.write { db in
       try Idea.save(Idea.Draft(w.idea), tagNames: ["Patio"], opened: Idea.Draft(w.idea),
-        openedTagNames: ["Patio"], openedTagIDs: ["Patio": [first]], in: db)
+        openedTagIDs: ["Patio": [first]], in: db)
     }
     let ids = try await w.ipad.database.read { db in try Tag.all.fetchAll(db).map(\.id) }
     #expect(Set(ids) == [first, second])
@@ -421,9 +421,9 @@ struct TwoDeviceSyncTests {
       try IdeaTag.add(tagID: tag.id, to: w.idea.id, in: db)
     }
     try await Self.sync(w.ipad, w.phone)
-    try await w.ipad.database.write { db in
+    _ = try await w.ipad.database.write { db in
       try Idea.save(Idea.Draft(w.idea), tagNames: [], opened: Idea.Draft(w.idea),
-        openedTagNames: ["Patio"], openedTagIDs: ["Patio": [first]], in: db)
+        openedTagIDs: ["Patio": [first]], in: db)
     }
     try await Self.sync(w.ipad, w.phone)
     let count = try await w.phone.database.read { db in
@@ -447,9 +447,9 @@ struct TwoDeviceSyncTests {
       return tag
     }
     try await Self.sync(w.ipad, w.phone)
-    try await w.ipad.database.write { db in
+    _ = try await w.ipad.database.write { db in
       try Idea.save(Idea.Draft(w.idea), tagNames: [], opened: Idea.Draft(w.idea),
-        openedTagNames: ["Patio"], openedTagIDs: ["Patio": [original.id]], in: db)
+        openedTagIDs: ["Patio": [original.id]], in: db)
     }
     let ids = try await w.ipad.database.read { db in
       try IdeaTag.where { $0.ideaID.eq(w.idea.id) }.fetchAll(db).map(\.tagID)
@@ -476,9 +476,9 @@ struct TwoDeviceSyncTests {
       try Tag.find(b).delete().execute(db)
     }
     try await Self.sync(w.ipad, w.phone)
-    try await w.ipad.database.write { db in
+    _ = try await w.ipad.database.write { db in
       try Idea.save(Idea.Draft(w.idea), tagNames: [], opened: Idea.Draft(w.idea),
-        openedTagNames: ["Patio"], openedTagIDs: ["Patio": [a, b]], in: db)
+        openedTagIDs: ["Patio": [a, b]], in: db)
     }
     let count = try await w.ipad.database.read { db in
       try IdeaTag.where { $0.ideaID.eq(w.idea.id) }.fetchCount(db)

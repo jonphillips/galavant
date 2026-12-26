@@ -10,14 +10,16 @@ import GalavantSchema
 /// `Trip.Draft` does.
 struct FreeformStopDraft: Identifiable {
   let id = UUID()
-  var stopID: TripIdea.ID?
-  var opened: TripIdea? = nil
+  /// The stop as the editor opened it, or nil when creating one.
+  var opened: TripIdea?
   var alternativeToStopID: TripIdea.ID?
   var title = ""
   var note = ""
   var coordinate: CLLocationCoordinate2D?
   var day: Int?
   var booking = BookingFieldsDraft()
+
+  var stopID: TripIdea.ID? { opened?.id }
 }
 
 /// Presents Shape Trip, optionally opened on a specific day from its itinerary header.
@@ -88,8 +90,8 @@ struct StopTimeDraft: Identifiable {
 /// `.sheet(item:)`.
 struct StayDraft: Identifiable {
   let id = UUID()
-  var stayID: TripStay.ID?
-  var opened: TripStay? = nil
+  /// The stay as the editor opened it, or nil when creating one.
+  var opened: TripStay?
   var ideaID: Idea.ID?
   var title = ""
   var note = ""
@@ -104,6 +106,7 @@ struct StayDraft: Identifiable {
   /// Backed by a pool hotel (vs. a freeform stay) — the sheet hides the title
   /// field and shows the hotel name instead.
   var isIdeaBacked: Bool { ideaID != nil }
+  var stayID: TripStay.ID? { opened?.id }
 }
 
 /// Entry-scoped reservation fields shared by the idea-backed stop editor and the
@@ -239,8 +242,9 @@ struct BookingFieldsDraft {
     openingDate = suggestedOpening
   }
 
+  /// Never true when the editor doesn't show an opening: a stored one isn't an edit.
   var openingWasChanged: Bool {
-    suggestionWasUsed || bookingOpeningDate != loadedOpeningDate
+    tracksOpening && (suggestionWasUsed || bookingOpeningDate != loadedOpeningDate)
   }
 
   /// The picker's starting value when no opening is stored: tomorrow at 10:00 in the
@@ -323,11 +327,12 @@ struct BookingFieldsDraft {
 /// only a link to the shared Idea editor; the note and booking fields belong to the
 /// TripIdea entry and are saved here.
 struct StopEditorDraft: Identifiable {
-  var stopID: TripIdea.ID
-  var opened: TripIdea? = nil
+  /// The stop as the editor opened it.
+  let opened: TripIdea
   var stopTitle: String
   var idea: Idea?
   var note: String
   var booking: BookingFieldsDraft
+  var stopID: TripIdea.ID { opened.id }
   var id: TripIdea.ID { stopID }
 }
