@@ -35,6 +35,7 @@ final class JourneyModel {
   /// One region's romance thumbnail plus its Unsplash attribution — the panel's
   /// ambient region image. Thumbnail-only; display bytes are loaded on demand.
   @Selection struct RegionThumb {
+    let id: UUID
     let regionID: MapRegion.ID
     let thumbnail: Data
     let photographerName: String?
@@ -55,7 +56,7 @@ final class JourneyModel {
   @ObservationIgnored @FetchAll(
     RegionImage.all.select {
       RegionThumb.Columns(
-        regionID: $0.regionID,
+        id: $0.id, regionID: $0.regionID,
         thumbnail: $0.thumbnail,
         photographerName: $0.photographerName,
         photographerUsername: $0.photographerUsername)
@@ -78,7 +79,9 @@ final class JourneyModel {
   }
 
   private var regionThumbByRegion: [MapRegion.ID: RegionThumb] {
-    Dictionary(regionThumbs.map { ($0.regionID, $0) }, uniquingKeysWith: { first, _ in first })
+    Dictionary(grouping: regionThumbs, by: \.regionID).compactMapValues {
+      $0.min { $0.id.uuidString < $1.id.uuidString }
+    }
   }
 
   /// A region's romance thumbnail, if it has one.
@@ -236,9 +239,7 @@ final class JourneyModel {
               result[key] = display
             }
           case .region(let regionID):
-            if let display = try RegionImage.where({ columns in
-              columns.regionID.eq(regionID)
-            }).fetchOne(db)?.display {
+            if let display = try RegionImage.image(forRegion: regionID, in: db)?.display {
               result[key] = display
             }
           }

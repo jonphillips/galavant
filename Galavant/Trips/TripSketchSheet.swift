@@ -88,8 +88,9 @@ struct TripSketchSheet: View {
         value: Binding(
           get: { sketch.lengthInDays },
           set: { newLength in
+            let previous = sketch
             sketch.setLength(newLength)
-            model.persistSketch(sketch)
+            model.persistSketch(sketch, replacing: previous)
           }),
         in: 1...60
       ) {
@@ -185,8 +186,9 @@ struct TripSketchSheet: View {
         selection: Binding(
           get: { sketch.spans.first { $0.days.contains(day) }?.regionID },
           set: { newRegionID in
-            sketch.assign(newRegionID, toDays: day...day)
-            model.persistSketch(sketch)
+            let previous = sketch
+              sketch.assign(newRegionID, toDays: day...day)
+            model.persistSketch(sketch, replacing: previous, assigning: day...day)
           })
       ) {
         Text("None").tag(MapRegion.ID?.none)
@@ -326,8 +328,9 @@ private struct RangeAssignView: View {
       }
       Section {
         Button("Assign") {
+          let previous = sketch
           sketch.assign(regionID, toDays: fromDay...toDay)
-          model.persistSketch(sketch)
+          model.persistSketch(sketch, replacing: previous, assigning: fromDay...toDay)
           dismiss()
         }
       }

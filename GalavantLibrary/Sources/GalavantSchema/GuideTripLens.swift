@@ -115,7 +115,7 @@ public struct GuideTripLens: Equatable, Sendable {
   public static func candidates(
     region: MapRegion, trips: [Trip], dayRegions: [TripDayRegion], now: Date, calendar: Calendar
   ) -> [TripChoice] {
-    let matchingIDs = Set(dayRegions.filter { $0.regionID == region.id }.map(\.tripID))
+    let matchingIDs = Set(TripDayRegion.converged(dayRegions).filter { $0.regionID == region.id }.map(\.tripID))
     let matching = trips.filter { matchingIDs.contains($0.id) }
     let sections = Trip.sectioned(matching, now: now, calendar: calendar)
     return (sections.dated + sections.targeted + sections.someday).map { TripChoice(id: $0.id, name: $0.name) }
