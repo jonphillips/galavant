@@ -10,13 +10,16 @@ import GalavantSchema
 /// `Trip.Draft` does.
 struct FreeformStopDraft: Identifiable {
   let id = UUID()
-  var stopID: TripIdea.ID?
+  /// The stop as the editor opened it, or nil when creating one.
+  var opened: TripIdea?
   var alternativeToStopID: TripIdea.ID?
   var title = ""
   var note = ""
   var coordinate: CLLocationCoordinate2D?
   var day: Int?
   var booking = BookingFieldsDraft()
+
+  var stopID: TripIdea.ID? { opened?.id }
 }
 
 /// Presents Shape Trip, optionally opened on a specific day from its itinerary header.
@@ -87,7 +90,8 @@ struct StopTimeDraft: Identifiable {
 /// `.sheet(item:)`.
 struct StayDraft: Identifiable {
   let id = UUID()
-  var stayID: TripStay.ID?
+  /// The stay as the editor opened it, or nil when creating one.
+  var opened: TripStay?
   var ideaID: Idea.ID?
   var title = ""
   var note = ""
@@ -102,6 +106,7 @@ struct StayDraft: Identifiable {
   /// Backed by a pool hotel (vs. a freeform stay) — the sheet hides the title
   /// field and shows the hotel name instead.
   var isIdeaBacked: Bool { ideaID != nil }
+  var stayID: TripStay.ID? { opened?.id }
 }
 
 /// Entry-scoped reservation fields shared by the idea-backed stop editor and the
@@ -133,6 +138,10 @@ struct BookingFieldsDraft {
   /// The opening the editor was loaded with. Save writes the field only when it changed,
   /// so an untouched row never overwrites a peer's newer value (per-field sync).
   private(set) var loadedOpeningDate: Date?
+  private let loadedConfirmationNumber: String
+  private let loadedBookingURL: String
+  private let loadedPartySize: String
+  private let loadedPin: Date?
   var confirmationNumber = ""
   var bookingURL = ""
   var partySize = ""
@@ -157,6 +166,10 @@ struct BookingFieldsDraft {
     bookingURL: String = "",
     partySize: String = ""
   ) {
+    self.loadedConfirmationNumber = confirmationNumber
+    self.loadedBookingURL = bookingURL
+    self.loadedPartySize = partySize
+    self.loadedPin = isPinned ? date : nil
     self.subject = subject
     self.explicitStatus = explicitStatus
     self.inferredStatus = inferredStatus
@@ -229,8 +242,9 @@ struct BookingFieldsDraft {
     openingDate = suggestedOpening
   }
 
+  /// Never true when the editor doesn't show an opening: a stored one isn't an edit.
   var openingWasChanged: Bool {
-    suggestionWasUsed || bookingOpeningDate != loadedOpeningDate
+    tracksOpening && (suggestionWasUsed || bookingOpeningDate != loadedOpeningDate)
   }
 
   /// The picker's starting value when no opening is stored: tomorrow at 10:00 in the
@@ -260,6 +274,41 @@ struct BookingFieldsDraft {
         : nil)
   }
 
+  func applyEdits(to stop: inout TripIdea) {
+    let details = bookingDetails
+    if confirmationNumber.trimmingCharacters(in: .whitespacesAndNewlines)
+      != loadedConfirmationNumber.trimmingCharacters(in: .whitespacesAndNewlines) {
+      stop.confirmationNumber = details.confirmationNumber
+    }
+    if bookingURL.trimmingCharacters(in: .whitespacesAndNewlines)
+      != loadedBookingURL.trimmingCharacters(in: .whitespacesAndNewlines) {
+      stop.bookingURL = details.bookingURL
+    }
+    if partySize.trimmingCharacters(in: .whitespacesAndNewlines)
+      != loadedPartySize.trimmingCharacters(in: .whitespacesAndNewlines) {
+      stop.partySize = details.partySize
+    }
+    if statusWasChanged { stop.bookingStatus = explicitStatus }
+    if reservationPin?.date != loadedPin { stop.pinnedDate = reservationPin?.date }
+    if openingWasChanged {
+      stop.bookingOpensAt = bookingOpeningDate
+      stop.bookingOpensForDate = bookingOpeningDate == nil ? nil : mealDate?.iso8601
+    }
+  }
+
+  func applyEdits(to stay: inout TripStay) {
+    let details = bookingDetails
+    if confirmationNumber.trimmingCharacters(in: .whitespacesAndNewlines)
+      != loadedConfirmationNumber.trimmingCharacters(in: .whitespacesAndNewlines) {
+      stay.confirmationNumber = details.confirmationNumber
+    }
+    if bookingURL.trimmingCharacters(in: .whitespacesAndNewlines)
+      != loadedBookingURL.trimmingCharacters(in: .whitespacesAndNewlines) {
+      stay.bookingURL = details.bookingURL
+    }
+    if statusWasChanged { stay.bookingStatus = explicitStatus }
+  }
+
   var footer: String? {
     let booking = resolvedBooking
     if booking.source == .evidence {
@@ -278,10 +327,12 @@ struct BookingFieldsDraft {
 /// only a link to the shared Idea editor; the note and booking fields belong to the
 /// TripIdea entry and are saved here.
 struct StopEditorDraft: Identifiable {
-  var stopID: TripIdea.ID
+  /// The stop as the editor opened it.
+  let opened: TripIdea
   var stopTitle: String
   var idea: Idea?
   var note: String
   var booking: BookingFieldsDraft
+  var stopID: TripIdea.ID { opened.id }
   var id: TripIdea.ID { stopID }
 }

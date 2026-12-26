@@ -62,7 +62,7 @@ On a throwaway prototype of D3, D7 and D8, against the hunt's two-device harness
 
 ## Tests
 
-- From the review, in the two-device file [forms-save-what-changed](forms-save-what-changed.md) sets up:
+- From the review, in the two-device file [forms-save-what-changed](archive/forms-save-what-changed.md) sets up:
   `editingDifferentDays…`, `sameDayRegion…`, `ideaPulledOnTwoDevices…`, `regionPhotoPickedOnTwoDevices…`. D10 replaces
   `launchBackfill…`: there's no backfill left to test.
 - Also on two devices: pull, sync, remove on the iPad, sync, pull again on the phone → one row on both; assign a day,

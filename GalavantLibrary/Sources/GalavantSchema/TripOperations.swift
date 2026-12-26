@@ -44,17 +44,28 @@ extension Trip {
   /// undated trip (or one leaving `.dated`) has no `startDate` to re-derive
   /// against, so pinned stops are left untouched — their pin holds inert until
   /// the trip is dated.
-  public static func update(_ draft: Trip.Draft, certainty: Certainty, in db: Database) throws {
-    var draft = draft
-    var certainty = certainty
-    if certainty.stage == .someday, draft.certaintyStage != .someday {
-      certainty = .someday(rank: try nextSomedayRank(in: db))
+  public static func update(
+    _ draft: Trip.Draft, certainty: Certainty, opened: Trip.Draft? = nil, in db: Database
+  ) throws {
+    var edited = draft
+    edited.apply(certainty)
+    let current = try draft.id.flatMap { try Trip.find($0).fetchOne(db) }
+    var saving = edited
+    if let opened, let current {
+      saving = .merging(opened: opened, draft: edited, current: Trip.Draft(current))
     }
-    let priorStartDate = try draft.id.flatMap { try Trip.find($0).fetchOne(db) }?.startDate
-    draft.apply(certainty)
-    draft.travelPartyID = try TravelParty.ensureDefault(in: db).id
-    try Trip.upsert { draft }.execute(db)
-    if let tripID = draft.id, let newStartDate = certainty.startDate, newStartDate != priorStartDate {
+    if saving.certaintyStage == .someday {
+      if let current, current.certaintyStage == .someday,
+        opened?.certaintyStage != .someday
+      {
+        saving.apply(current.certainty)
+      } else if current?.certaintyStage != .someday {
+        saving.apply(.someday(rank: try nextSomedayRank(in: db)))
+      }
+    }
+    saving.travelPartyID = try TravelParty.ensureDefault(in: db).id
+    try Trip.upsert { saving }.execute(db)
+    if let tripID = saving.id, let newStartDate = saving.startDate, newStartDate != current?.startDate {
       try TripIdea.rederivePinnedStops(tripID: tripID, startDate: newStartDate, in: db)
     }
   }

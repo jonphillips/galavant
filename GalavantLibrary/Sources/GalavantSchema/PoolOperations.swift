@@ -31,9 +31,15 @@ extension Idea {
   public static func save(
     _ draft: Idea.Draft,
     tagNames: [String],
+    opened: Idea.Draft? = nil,
+    openedTagIDs: [String: Set<Tag.ID>]? = nil,
     in db: Database
   ) throws -> Idea.ID {
     var saving = draft
+    if let opened, let id = draft.id, let current = try Idea.find(id).fetchOne(db) {
+      saving = .merging(opened: opened, draft: draft, current: Idea.Draft(current))
+      if saving.url != current.url, !saving.url.isEmpty { saving.enrichedAt = nil }
+    }
     saving.travelPartyID = try TravelParty.ensureDefault(in: db).id
     // Upsert handles new-or-existing; RETURNING hands back the id (DB-generated
     // for a new row), so we never reconstruct the draft to inject one.
@@ -41,10 +47,37 @@ extension Idea {
       throw PoolError.ideaSaveFailed
     }
 
-    let desired = try Set(tagNames.map { try Tag.findOrCreate(named: $0, in: db).id })
-    let existing = try Set(
-      IdeaTag.where { $0.ideaID.eq(ideaID) }.fetchAll(db).map(\.tagID)
-    )
+    let desired: Set<Tag.ID>
+    if let openedTagIDs {
+      let openedNames = Set(openedTagIDs.keys.map(Tag.selectionKey))
+      let selectedNames = Set(tagNames.map(Tag.selectionKey))
+      if openedNames == selectedNames { return ideaID }
+      let addedNames = tagNames.filter { !openedNames.contains(Tag.selectionKey($0)) }
+      let mapping = addedNames.isEmpty ? [:] : try Tag.convergeDuplicates(in: db)
+      let removedNames = openedNames.subtracting(selectedNames)
+      var removed = Set(openedTagIDs.filter { removedNames.contains(Tag.selectionKey($0.key)) }
+        .values.flatMap { $0 }.map { mapping[$0] ?? $0 })
+      var namesToRemove = removedNames
+      for (name, ids) in openedTagIDs where removedNames.contains(Tag.selectionKey(name)) {
+        let allRenamed = try ids.allSatisfy { id in
+          guard let tag = try Tag.find(mapping[id] ?? id).fetchOne(db) else { return false }
+          return Tag.selectionKey(tag.name) != Tag.selectionKey(name)
+        }
+        if allRenamed { namesToRemove.remove(Tag.selectionKey(name)) }
+      }
+      let linkedIDs = try IdeaTag.where { $0.ideaID.eq(ideaID) }.fetchAll(db).map(\.tagID)
+      for id in linkedIDs {
+        if let tag = try Tag.find(id).fetchOne(db), namesToRemove.contains(Tag.selectionKey(tag.name)) {
+          removed.insert(id)
+        }
+      }
+      let added = try Set(addedNames.map { try Tag.findOrCreate(named: $0, in: db).id })
+      let existing = try Set(IdeaTag.where { $0.ideaID.eq(ideaID) }.fetchAll(db).map(\.tagID))
+      desired = existing.subtracting(removed).union(added)
+    } else {
+      desired = try Set(tagNames.map { try Tag.findOrCreate(named: $0, in: db).id })
+    }
+    let existing = try Set(IdeaTag.where { $0.ideaID.eq(ideaID) }.fetchAll(db).map(\.tagID))
     for tagID in desired.subtracting(existing) {
       try IdeaTag.add(tagID: tagID, to: ideaID, in: db)
     }

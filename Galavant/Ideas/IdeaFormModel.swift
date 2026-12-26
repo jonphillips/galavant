@@ -16,6 +16,8 @@ final class IdeaFormModel {
   @ObservationIgnored @FetchAll(Tag.order(by: \.name)) var allTags
 
   var draft: Idea.Draft
+  private var opened: Idea.Draft
+  private var openedTagIDs: [String: Set<Tag.ID>] = [:]
   var tagNames: [String] = []
   /// The hand-editable structured weekday hours (ADR-0029 §5), decoded from the draft.
   /// The editor mutates this; `structuredHoursEdited()` writes it back to the draft
@@ -74,6 +76,7 @@ final class IdeaFormModel {
 
   init(draft: Idea.Draft) {
     self.draft = draft
+    self.opened = draft
     self.weeklyHours = draft.weeklyHours ?? .unknown
   }
 
@@ -131,6 +134,9 @@ final class IdeaFormModel {
     guard let id = saveButtonTapped() else { return }
     autoCreated = true
     draft.id = id
+    opened = draft
+    let savedTagNames = tagNames
+    await loadTags(preservingEditsSince: savedTagNames)
     await reloadImages()
     await enrichSavedIdea(id)
     await mergeEnrichedFacts()
@@ -148,25 +154,10 @@ final class IdeaFormModel {
     await withErrorReporting {
       guard let idea = try await database.read({ db in try Idea.find(id).fetchOne(db) })
       else { return }
-      if draft.name.trimmingCharacters(in: .whitespaces).isEmpty { draft.name = idea.name }
-      if draft.kind == nil { draft.kind = idea.kind }
-      if draft.url.isEmpty { draft.url = idea.url }
-      if draft.description.isEmpty { draft.description = idea.description }
-      if draft.notes.isEmpty { draft.notes = idea.notes }
-      draft.enrichedAt = idea.enrichedAt
-      draft.mapItemIdentifier = idea.mapItemIdentifier
-      if draft.address == nil { draft.address = idea.address }
-      if draft.phone == nil { draft.phone = idea.phone }
-      if draft.regionName == nil { draft.regionName = idea.regionName }
-      if draft.latitude == nil {
-        draft.latitude = idea.latitude
-        draft.longitude = idea.longitude
-      }
-      draft.openingHours = idea.openingHours
-      draft.hoursProvenance = idea.hoursProvenance
-      draft.hoursVerifiedAt = idea.hoursVerifiedAt
-      draft.structuredHours = idea.structuredHours
-      weeklyHours = idea.weeklyHours ?? .unknown
+      let current = Idea.Draft(idea)
+      draft = .merging(opened: opened, draft: draft, current: current)
+      opened = current
+      weeklyHours = draft.weeklyHours ?? .unknown
     }
   }
 
@@ -324,7 +315,7 @@ final class IdeaFormModel {
   }
 
   func removeTagName(_ name: String) {
-    tagNames.removeAll { $0 == name }
+    tagNames.removeAll { Tag.selectionKey($0) == Tag.selectionKey(name) }
   }
 
   /// Search-first fill: location drives the form, but never clobbers what the
@@ -491,6 +482,10 @@ final class IdeaFormModel {
         draft.hoursProvenance = idea.hoursProvenance
         draft.hoursVerifiedAt = idea.hoursVerifiedAt
         draft.structuredHours = idea.structuredHours
+        opened.openingHours = idea.openingHours
+        opened.hoursProvenance = idea.hoursProvenance
+        opened.hoursVerifiedAt = idea.hoursVerifiedAt
+        opened.structuredHours = idea.structuredHours
         weeklyHours = idea.weeklyHours ?? .unknown
       }
     }
@@ -511,7 +506,8 @@ final class IdeaFormModel {
     let draft = draft
     return withErrorReporting {
       try database.write { db in
-        try Idea.save(draft, tagNames: tagNames, in: db)
+        try Idea.save(draft, tagNames: tagNames, opened: opened.id == nil ? nil : opened,
+          openedTagIDs: openedTagIDs, in: db)
       }
     }
   }
@@ -527,15 +523,32 @@ final class IdeaFormModel {
     await PlaceEnricher().enrichIfNeeded(ideaID: ideaID)
   }
 
-  private func loadTags() async {
+}
+
+extension IdeaFormModel {
+  private func loadTags(preservingEditsSince savedNames: [String]? = nil) async {
     guard let id = draft.id else { return }
     await withErrorReporting {
-      tagNames = try await database.read { db in
+      let tags = try await database.read { db in
         try IdeaTag.where { $0.ideaID.eq(id) }
           .fetchAll(db)
-          .compactMap { try Tag.find($0.tagID).fetchOne(db)?.name }
-          .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+          .compactMap { try Tag.find($0.tagID).fetchOne(db) }
       }
+      let groups = Dictionary(grouping: tags) { Tag.selectionKey($0.name) }
+      let selections = groups.values.compactMap { group -> (String, Set<Tag.ID>)? in
+        guard let name = group.map(\.name).sorted().first else { return nil }
+        return (name, Set(group.map(\.id)))
+      }
+      let loadedNames = selections.map(\.0).sorted {
+        $0.localizedCaseInsensitiveCompare($1) == .orderedAscending
+      }
+      if let savedNames {
+        tagNames = Array(mergeSelection(opened: Set(savedNames), draft: Set(tagNames), current: Set(loadedNames)))
+          .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+      } else {
+        tagNames = loadedNames
+      }
+      openedTagIDs = Dictionary(uniqueKeysWithValues: selections)
     }
   }
 }

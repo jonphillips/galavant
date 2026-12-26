@@ -23,10 +23,14 @@ extension Tag {
     let normalizedName: String
   }
 
+  public static func selectionKey(_ name: String) -> String {
+    name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+  }
+
   static func logicalKey(_ tag: Tag) -> LogicalKey {
     LogicalKey(
       travelPartyID: tag.travelPartyID,
-      normalizedName: tag.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+      normalizedName: selectionKey(tag.name)
     )
   }
 

@@ -43,13 +43,69 @@ struct BookingEditorMappingTests {
     try await database.read { db in try TripIdea.find(id).fetchOne(db)! }
   }
 
+  @Test(.dependencies { $0.date = .constant(bookingOpening) })
+  @MainActor
+  func savingOnlyNotePreservesNewBookingDetails() async throws {
+    let idea = Idea(id: UUID(), name: "Dinner", kind: .food)
+    let (tripID, stopID) = try await database.write { db in
+      let trip = try Trip.create(name: "Trip", in: db)
+      try Idea.insert { Idea.Draft(idea) }.execute(db)
+      let stop = try TripIdea.pull(ideaID: idea.id, into: trip.id, in: db)
+      try TripIdea.schedule(.day(1), stopID: stop.id, in: db)
+      return (trip.id, stop.id)
+    }
+    let model = try await model(for: tripID)
+    try await model.$allTripIdeas.load()
+    let resolved = try #require(model.plan.scheduled.first { $0.id == stopID })
+    var draft = try #require(model.stopEditorDraft(for: resolved))
+    draft.note = "Window table"
+    try await database.write { db in
+      try TripIdea.setBookingDetails(confirmationNumber: "NEW", bookingURL: "https://example.com",
+        partySize: 4, stopID: stopID, in: db)
+    }
+    model.saveStop(draft)
+    let saved = try await stop(stopID)
+    #expect(saved.inlineNote == "Window table")
+    #expect(saved.confirmationNumber == "NEW")
+    #expect(saved.bookingURL == "https://example.com")
+    #expect(saved.partySize == 4)
+  }
+
+  /// A stop whose place was unlinked is freeform but keeps the opening set while it had one.
+  @Test(.dependencies { $0.date = .constant(bookingOpening) })
+  @MainActor
+  func savingAFreeformNoteKeepsAnOpeningTheEditorDoesNotShow() async throws {
+    let tripID = try await makeTrip()
+    let stopID = try await makeStop(in: tripID)
+    try await database.write { db in
+      try TripIdea.schedule(.day(1), stopID: stopID, in: db)
+      try TripIdea.setBookingOpensAt(
+        bookingOpening, mealDate: LocalDate(year: 2030, month: 2, day: 9), stopID: stopID, in: db)
+    }
+    let model = try await model(for: tripID)
+    try await model.$allTripIdeas.load()
+    model.editFreeform(try #require(model.plan.scheduled.first { $0.id == stopID }))
+    guard case var .freeformStop(draft) = model.destination else {
+      Issue.record("Expected the freeform editor")
+      return
+    }
+    draft.note = "Window table"
+
+    model.saveFreeform(draft)
+
+    let saved = try await stop(stopID)
+    #expect(saved.inlineNote == "Window table")
+    #expect(saved.bookingOpensAt == bookingOpening)
+    #expect(saved.bookingOpensForDate == "2030-02-09")
+  }
+
   @Test
   @MainActor
   func unchangedPickerDoesNotWriteAnExplicitStatus() async throws {
     let tripID = try await makeTrip()
     let stopID = try await makeStop(in: tripID)
-    let draft = StopEditorDraft(
-      stopID: stopID,
+    let draft = try await StopEditorDraft(
+      opened: stop(stopID),
       stopTitle: "Dinner",
       idea: nil,
       note: "",
@@ -67,8 +123,8 @@ struct BookingEditorMappingTests {
     let stopID = try await makeStop(in: tripID)
     var booking = BookingFieldsDraft(inferredStatus: .toBook)
     booking.selectStatus(.notNeeded)
-    let draft = StopEditorDraft(
-      stopID: stopID,
+    let draft = try await StopEditorDraft(
+      opened: stop(stopID),
       stopTitle: "Dinner",
       idea: nil,
       note: "",
@@ -89,8 +145,8 @@ struct BookingEditorMappingTests {
     booking.confirmationNumber = "ABC-123"
     booking.bookingURL = "https://example.com/booking"
     booking.partySize = "2"
-    let draft = StopEditorDraft(
-      stopID: stopID,
+    let draft = try await StopEditorDraft(
+      opened: stop(stopID),
       stopTitle: "Dinner",
       idea: nil,
       note: "",
@@ -121,14 +177,15 @@ struct BookingEditorMappingTests {
       try TripIdea.setPinnedReservation(
         ReservationPin(date: .now), stopID: stopID, in: db)
     }
-    let booking = BookingFieldsDraft(
+    var booking = BookingFieldsDraft(
       inferredStatus: .notNeeded,
-      isPinned: false,
+      isPinned: true,
       confirmationNumber: "ABC-123",
       bookingURL: "https://example.com/booking",
       partySize: "2")
-    let draft = StopEditorDraft(
-      stopID: stopID,
+    booking.isPinned = false
+    let draft = try await StopEditorDraft(
+      opened: stop(stopID),
       stopTitle: "Dinner",
       idea: nil,
       note: "",
@@ -159,8 +216,9 @@ struct BookingEditorMappingTests {
     booking.selectStatus(.booked)
     booking.confirmationNumber = "STAY-456"
     booking.bookingURL = "https://example.com/stay"
+    let opened = try await database.read { db in try TripStay.find(stayID).fetchOne(db)! }
     let draft = StayDraft(
-      stayID: stayID,
+      opened: opened,
       title: "Hotel",
       checkInDay: 1,
       checkOutDay: 2,
@@ -179,8 +237,8 @@ struct BookingEditorMappingTests {
   func untouchedOpeningDoesNotOverwriteAPeersDate() async throws {
     let tripID = try await makeTrip()
     let stopID = try await makeStop(in: tripID)
-    let draft = StopEditorDraft(
-      stopID: stopID,
+    let draft = try await StopEditorDraft(
+      opened: stop(stopID),
       stopTitle: "Dinner",
       idea: nil,
       note: "Window seat",
@@ -203,8 +261,8 @@ struct BookingEditorMappingTests {
     var booking = BookingFieldsDraft(
       inferredStatus: .toBook, tracksOpening: true, openingDate: bookingOpening)
     booking.openingDate = bookingOpening.addingTimeInterval(3600)
-    let draft = StopEditorDraft(
-      stopID: stopID, stopTitle: "Dinner", idea: nil, note: "", booking: booking)
+    let draft = try await StopEditorDraft(
+      opened: stop(stopID), stopTitle: "Dinner", idea: nil, note: "", booking: booking)
 
     try await model(for: tripID).saveStop(draft)
 
