@@ -275,6 +275,19 @@ import Testing
     #expect(page.isEmpty)
   }
 
+  @Test func curlyApostropheSurvivesValidJSONLD() {
+    let page = PageParser.parse(html: """
+      <script type="application/ld+json">{"@type":"Restaurant","name":"L’Artusi"}</script>
+      """)
+    #expect(page.title == "L’Artusi")
+  }
+
+  @Test func invalidJSONLDUsesLegacyCleanup() {
+    let node = JSONLD.parse(#"{"@type":"Restaurant", “"name":"Cafe"}"#) as? [String: Any]
+    #expect(node?["name"] as? String == "Cafe")
+    #expect(JSONLD.parse("{broken") == nil)
+  }
+
   @Test("Malformed JSON-LD is skipped, not fatal; other layers still parse")
   func malformedJSONLDIsTolerated() {
     let page = PageParser.parse(html: Fixtures.brokenJSONLDWithOG)

@@ -11,8 +11,7 @@ enum JSONLDExtractor {
     for script in scripts {
       // `.data()` returns the script's raw text node verbatim (no entity encoding),
       // which is what we need to feed JSONSerialization.
-      guard let data = cleanedJSON(script.data()) else { continue }
-      guard let top = try? JSONSerialization.jsonObject(with: data) else { continue }
+      guard let top = JSONLD.parse(script.data()) else { continue }
       for node in placeNodes(in: top) {
         mine(node, into: &builder)
       }
@@ -178,12 +177,4 @@ enum JSONLDExtractor {
     }
   }
 
-  /// V1 stripped curly quotes and escaped stray quotes before JSON parsing —
-  /// some CMSs emit invalid JSON-LD. Mirror that light cleanup.
-  private static func cleanedJSON(_ raw: String) -> Data? {
-    let cleaned =
-      raw
-      .replacingOccurrences(of: "[\u{201C}\u{201D}\u{2019}]", with: "", options: .regularExpression)
-    return cleaned.data(using: .utf8)
-  }
 }

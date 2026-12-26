@@ -261,9 +261,7 @@ enum EvaluationRecognizers {
     let scripts = (try? document.select("script[type=application/ld+json]").array()) ?? []
     var nodes: [[String: Any]] = []
     for script in scripts {
-      guard let data = cleanedJSON(script.data()),
-        let top = try? JSONSerialization.jsonObject(with: data)
-      else { continue }
+      guard let top = JSONLD.parse(script.data()) else { continue }
       nodes.append(contentsOf: dictionaries(in: top))
     }
     return nodes
@@ -278,12 +276,6 @@ enum EvaluationRecognizers {
     default:
       return []
     }
-  }
-
-  private static func cleanedJSON(_ raw: String) -> Data? {
-    raw
-      .replacingOccurrences(of: "[\u{201C}\u{201D}\u{2019}]", with: "", options: .regularExpression)
-      .data(using: .utf8)
   }
 
   /// A scalar JSON value as a string — resolves a `{ "name": … }` node to its name.
