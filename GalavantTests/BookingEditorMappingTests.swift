@@ -43,7 +43,7 @@ struct BookingEditorMappingTests {
     try await database.read { db in try TripIdea.find(id).fetchOne(db)! }
   }
 
-  @Test
+  @Test(.dependencies { $0.date = .constant(bookingOpening) })
   @MainActor
   func savingOnlyNotePreservesNewBookingDetails() async throws {
     let idea = Idea(id: UUID(), name: "Dinner", kind: .food)
