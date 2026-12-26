@@ -14,6 +14,10 @@ folder listing and `DONE-LOG.md` cover it. A parked brief also gets a candidate 
 
 | Brief | Implements | Status |
 | --- | --- | --- |
+| [forms-save-what-changed](forms-save-what-changed.md) | bugs: stale-forms, enrichment-of-old-link | Ready |
+| [one-row-per-slot](one-row-per-slot.md) | bugs: day-regions-diverge, duplicates-no-winner, rank-returns | Ready |
+| [capture-and-calendar-fixes](capture-and-calendar-fixes.md) | seven small bugs, plus the all-day export bug | Ready |
+| [enrichment-duplicates-cleanup](enrichment-duplicates-cleanup.md) | bugs: enrichment-duplicates-remain | Ready |
 
 **Authoring a brief:** add its entry here in the same change (index at creation), give it a
 `Status:` + one-line `Summary:` header, and link the ADR it implements. See `docs/README.md`
