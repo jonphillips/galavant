@@ -102,7 +102,7 @@ struct TodayDayMapCard: View {
   private func stopPin(_ stop: ResolvedStop, number: Int) -> some View {
     let pin = SequencePin(
       number: number,
-      color: DayPalette.color(forDay: day),
+      style: .day(day),
       selected: stop.travelEndpointID == nextEndpointID)
     if let idea = stop.idea {
       Button { onSelectIdea(idea) } label: { pin }

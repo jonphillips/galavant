@@ -15,4 +15,9 @@ enum DayPalette {
     guard day >= 1 else { return colors[0] }
     return colors[(day - 1) % colors.count]
   }
+
+  static func foreground(forDay day: Int) -> Color {
+    guard day >= 1 else { return .white }
+    return [2, 4, 5, 9].contains((day - 1) % colors.count) ? .black : .white
+  }
 }

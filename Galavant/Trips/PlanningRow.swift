@@ -156,7 +156,7 @@ struct PlanningRow<Trailing: View>: View {
       }
     case let .sequence(number):
       VStack(spacing: 3) {
-        SequencePin(number: number, color: .clear, style: .neutral)
+        SequencePin(number: number, style: .neutral)
         if let symbol = content.idea?.kind?.systemImage {
           Image(systemName: symbol)
             .font(.caption2)
