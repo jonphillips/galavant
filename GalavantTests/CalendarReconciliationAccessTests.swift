@@ -1,4 +1,5 @@
 import Dependencies
+import EventKit
 import DependenciesTestSupport
 import Foundation
 import GalavantPlaces
@@ -12,6 +13,30 @@ import Testing
 @Suite(.dependencies { try $0.bootstrapDatabase() })
 struct CalendarReconciliationAccessTests {
   @Dependency(\.defaultDatabase) private var database
+
+  @Test func exportingAllDayTwiceKeepsOneDayAndCanBecomeTimed() {
+    let calendar = Calendar.current
+    let start = calendar.startOfDay(for: Date(timeIntervalSince1970: 1_850_000_000))
+    let end = calendar.date(byAdding: .day, value: 1, to: start)!
+    let event = EKEvent(eventStore: EKEventStore())
+    let item = CalendarExportItem(id: UUID(), title: "Dinner", notes: nil, start: start, end: end, isAllDay: true)
+    CalendarExportClient.apply(item, to: event)
+    CalendarExportClient.apply(item, to: event)
+    #expect(event.isAllDay)
+    #expect(calendar.startOfDay(for: event.startDate) == start)
+    #expect(CalendarEventTime.allDay(from: event.startDate, to: event.endDate, calendar: calendar)
+      == .allDay(start: CalendarCivilDate(start, calendar: calendar),
+        endExclusive: CalendarCivilDate(end, calendar: calendar)))
+
+    var timed = item
+    timed.isAllDay = false
+    timed.start = start.addingTimeInterval(3600)
+    timed.end = start.addingTimeInterval(7200)
+    CalendarExportClient.apply(timed, to: event)
+    #expect(!event.isAllDay)
+    #expect(event.startDate == timed.start)
+    #expect(event.endDate == timed.end)
+  }
 
   @Test func freeEventHasCalendarDetail() throws {
     let start = Date(timeIntervalSince1970: 1_850_000_000)

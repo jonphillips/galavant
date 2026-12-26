@@ -134,6 +134,18 @@ public enum CalendarEventTime: Codable, Equatable, Sendable {
   /// them into a synthetic 24-hour occupied interval.
   case allDay(start: CalendarCivilDate, endExclusive: CalendarCivilDate)
 
+  /// EventKit may end an all-day event at 23:59:59 on its last day.
+  /// Midnight is already exclusive; any later time includes that civil day.
+  public static func allDay(from startDate: Date, to endDate: Date, calendar: Calendar) -> Self {
+    let start = CalendarCivilDate(startDate, calendar: calendar)
+    var endExclusive = CalendarCivilDate(endDate, calendar: calendar)
+    if endDate > calendar.startOfDay(for: endDate) {
+      endExclusive = endExclusive.adding(days: 1) ?? endExclusive
+    }
+    if endExclusive <= start { endExclusive = start.adding(days: 1) ?? start }
+    return .allDay(start: start, endExclusive: endExclusive)
+  }
+
   public var nativeStartDate: CalendarCivilDate {
     switch self {
     case let .absolute(start, _, timeZone):

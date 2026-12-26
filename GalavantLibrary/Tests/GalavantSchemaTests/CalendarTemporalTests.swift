@@ -32,6 +32,20 @@ import Testing
       date: civilDate(year, month, day), hour: hour, minute: minute)!
   }
 
+  @Test func allDayNormalizesInclusiveAndExclusiveEnds() {
+    let calendar = calendar(in: newYork)
+    let start = date(2026, 8, 11, 0, 0, in: newYork)
+    let next = date(2026, 8, 12, 0, 0, in: newYork)
+    let lastSecond = next.addingTimeInterval(-1)
+    let expected = CalendarEventTime.allDay(
+      start: civilDate(2026, 8, 11), endExclusive: civilDate(2026, 8, 12))
+    #expect(CalendarEventTime.allDay(from: start, to: lastSecond, calendar: calendar) == expected)
+    #expect(CalendarEventTime.allDay(from: start, to: next, calendar: calendar) == expected)
+    #expect(CalendarEventTime.allDay(from: start, to: start, calendar: calendar) == expected)
+    #expect(CalendarEventTime.allDay(from: start, to: next.addingTimeInterval(3600), calendar: calendar)
+      == .allDay(start: civilDate(2026, 8, 11), endExclusive: civilDate(2026, 8, 13)))
+  }
+
   @Test func zonedEventKeepsItsInstantDisplayZoneAndDestinationDayProjection() throws {
     let start = date(2026, 8, 11, 23, 30, in: newYork)
     let end = date(2026, 8, 12, 0, 30, in: newYork)
