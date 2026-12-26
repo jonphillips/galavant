@@ -3,7 +3,8 @@
 Status: Ready
 Summary: Ideas that two devices enriched before #303 lose their doubled photos and ratings, once and the same way on every device. It deletes synced rows in the real library, so merging this plan is Jon's approval for that. No schema change.
 
-Takes `docs/bugs.md` **enrichment-duplicates-remain**.
+Takes `docs/bugs.md` **enrichment-duplicates-remain** and **party-merge-loses-stops**. The second is already fixed in
+the library (jon-platform #403) and only needs its test here.
 Related: #303 (which stopped new ones), ADR-0019 §3 (what makes two ratings the same), ADR-0049 D2 (a restore is a
 two-person event), jon-platform `docs/ios/persistence-and-sync.md` law 3.
 
@@ -26,9 +27,15 @@ two-person event), jon-platform `docs/ios/persistence-and-sync.md` law 3.
 6. **Read without the image bytes.** Select only `id`, `ideaID`, `sourceURL`, `sortRank` and `isHeader`.
 7. **The plan is a pure function** in `GalavantSchema`: rows in, updates and deletions out. A thin operation applies it.
    Log the counts it removed; show nothing on screen.
+8. **party-merge-loses-stops: a test, no app change.** jon-platform #403 fixed the cause: the receiving device now moves
+   rows before it deletes their old parent. Copy `convergingTwoPartiesKeepsStopsOnTheOtherDevice` from the
+   [2026-12-24 bug hunt](../reviews/2026-12-24-bug-hunt.md) into `TwoDeviceSyncTests`, whose harness it already fits. Give
+   it its own commit. The architect ran it there on 2026-12-26 with #403 merged, and all 26 tests in the suite passed. If it
+   fails for you, ask in the PR (`question-for-architect`); don't work around it in the app.
 
 ## Tests
 
+- `convergingTwoPartiesKeepsStopsOnTheOtherDevice` (decision 8).
 - The pure plan: two and three copies, a header on a removed copy, two headers, different case in the source name, a
   manual rating beside an identical fetched one (both stay), photos with no URL (all stay), no duplicates (an empty plan).
 - Two devices, in the shared harness: seed both with random-ID doubles, clean each **before** they sync, then sync → the
