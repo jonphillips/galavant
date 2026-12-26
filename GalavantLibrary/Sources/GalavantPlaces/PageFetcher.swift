@@ -52,7 +52,7 @@ extension PageFetcher: DependencyKey {
       let (data, response) = try? await URLSession.shared.data(for: request),
       (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true
     else { return nil }
-    guard let html = String(data: data, encoding: .utf8) else { return nil }
+    guard let html = SharedWebPage.decodedHTML(data: data, response: response) else { return nil }
     return FetchedDocument(html: html, effectiveURL: response.url ?? target)
   }
 
