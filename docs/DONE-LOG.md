@@ -3,6 +3,13 @@
 History, newest first. The PR that completes a dispatch adds its entry naming its branch
 (jon-platform ADR-0005 D5). No dispatch reads this file.
 
+## 2026-12-26 — One row per day, idea and photo (`effort/one-row-per-slot`)
+
+- **Result:** Reconcile day regions and pulled ideas by stable IDs, replace photos and manual ratings as whole rows, and retire the rationale backfill.
+- **Verification:** Ran against 18f7482 (pushed to origin/effort/one-row-per-slot). Passed: scripts/app-tests; xcodebuild test -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile -only-testing:GalavantTests; scripts/check-drift.sh; xcodebuild build-for-testing -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO; swift test --package-path GalavantMCP; swift test --package-path GalavantLibrary; swiftlint lint --strict. Failed: none.
+- **Waits:** 38 polls (10 short), 5.4M of 15.2M input
+- **Owed:** one-row-per-slot's device gate, in [device-passes.md](device-passes.md).
+
 ## 2026-12-25 — A form saves only what you changed (`effort/forms-save-what-changed`)
 
 - **Result:** Editors merge changed fields into current rows, preserve concurrent selections and booking details, and discard enrichment for superseded links.

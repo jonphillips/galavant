@@ -1,6 +1,6 @@
-# Next Up — One row per day, idea and photo
+# Next Up — Captured names, all-day events, and three small fixes
 
-**Slices:** effort `one-row-per-slot`
-**Briefs:** [docs/efforts/one-row-per-slot.md](efforts/one-row-per-slot.md)
+**Slices:** effort `capture-and-calendar-fixes`
+**Briefs:** [docs/efforts/capture-and-calendar-fixes.md](efforts/capture-and-calendar-fixes.md)
 **Done when:** per the brief
 **Owed:** see [device-passes.md](device-passes.md)
