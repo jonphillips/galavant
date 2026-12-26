@@ -89,6 +89,69 @@ import UniformTypeIdentifiers
     </body></html>
     """
 
+  @Test("A changed link discards an in-flight page and the next pass reads the new link")
+  func changedLinkDuringEnrichment() async throws {
+    let id = UUID()
+    let fetched = LockIsolated<[String]>([])
+    try await withDependencies {
+      try $0.bootstrapDatabase()
+      $0.date = .constant(Date(timeIntervalSince1970: 1000))
+      $0.imageFetcher = .testValue
+      $0.imageRecommender = .testValue
+    } operation: {
+      @Dependency(\.defaultDatabase) var database
+      try await database.write { db in
+        let party = try TravelParty.ensureDefault(in: db)
+        try Idea.insert {
+          Idea.Draft(id: id, name: "Venue", url: "https://old.example", travelPartyID: party.id)
+        }.execute(db)
+      }
+      try await withDependencies {
+        $0.pageFetcher = PageFetcher { url in
+          fetched.withValue { $0.append(url.absoluteString) }
+          if url.host() == "old.example" {
+            try? await database.write { db in
+              try Idea.find(id).update { $0.url = "https://new.example" }.execute(db)
+            }
+          }
+          return fetchedDocument(Self.websiteHTML, at: url)
+        }
+      } operation: {
+        await PlaceEnricher().enrichIfNeeded(ideaID: id)
+        let old = try await database.read { db in try #require(try Idea.find(id).fetchOne(db)) }
+        #expect(old.url == "https://new.example")
+        #expect(old.description.isEmpty)
+        #expect(old.enrichedAt == nil)
+        await PlaceEnricher().enrichIfNeeded(ideaID: id)
+        let new = try await database.read { db in try #require(try Idea.find(id).fetchOne(db)) }
+        #expect(new.enrichedAt != nil)
+        #expect(!new.description.isEmpty)
+      }
+      #expect(fetched.value.contains("https://new.example"))
+    }
+  }
+
+  @Test("Saving a different link clears the enrichment stamp")
+  func savingNewLinkClearsEnrichmentStamp() async throws {
+    try await withDependencies {
+      try $0.bootstrapDatabase()
+    } operation: {
+      @Dependency(\.defaultDatabase) var database
+      try await database.write { db in
+        let party = try TravelParty.ensureDefault(in: db)
+        let idea = Idea(id: UUID(), name: "Venue", url: "https://old.example",
+          enrichedAt: Date(timeIntervalSince1970: 10), travelPartyID: party.id)
+        try Idea.insert { Idea.Draft(idea) }.execute(db)
+        var draft = Idea.Draft(idea)
+        draft.url = "https://new.example"
+        try Idea.save(draft, tagNames: [], opened: Idea.Draft(idea), in: db)
+        let saved = try #require(try Idea.find(idea.id).fetchOne(db))
+        #expect(saved.url == "https://new.example")
+        #expect(saved.enrichedAt == nil)
+      }
+    }
+  }
+
   @Test("Enrich takes the second hop: backfills blanks, stores ranked images, stamps enrichedAt")
   func enrichBackfillsAndStores() async throws {
     let stamp = Date(timeIntervalSince1970: 1_700_000_000)

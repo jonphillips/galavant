@@ -56,6 +56,7 @@ extension Trip.Draft {
     result.notes = mergeField(opened.notes, draft.notes, current.notes)
     result.lengthInDays = mergeField(opened.lengthInDays, draft.lengthInDays, current.lengthInDays)
     result.mainTransportMode = mergeField(opened.mainTransportMode, draft.mainTransportMode, current.mainTransportMode)
+    result.travelPartyID = mergeField(opened.travelPartyID, draft.travelPartyID, current.travelPartyID)
     result.apply(mergeField(opened.certainty, draft.certainty, current.certainty))
     return result
   }

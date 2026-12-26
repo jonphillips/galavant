@@ -45,6 +45,34 @@ struct BookingEditorMappingTests {
 
   @Test
   @MainActor
+  func savingOnlyNotePreservesNewBookingDetails() async throws {
+    let idea = Idea(id: UUID(), name: "Dinner", kind: .food)
+    let (tripID, stopID) = try await database.write { db in
+      let trip = try Trip.create(name: "Trip", in: db)
+      try Idea.insert { Idea.Draft(idea) }.execute(db)
+      let stop = try TripIdea.pull(ideaID: idea.id, into: trip.id, in: db)
+      try TripIdea.schedule(.day(1), stopID: stop.id, in: db)
+      return (trip.id, stop.id)
+    }
+    let model = try await model(for: tripID)
+    try await model.$allTripIdeas.load()
+    let resolved = try #require(model.plan.scheduled.first { $0.id == stopID })
+    var draft = try #require(model.stopEditorDraft(for: resolved))
+    draft.note = "Window table"
+    try await database.write { db in
+      try TripIdea.setBookingDetails(confirmationNumber: "NEW", bookingURL: "https://example.com",
+        partySize: 4, stopID: stopID, in: db)
+    }
+    model.saveStop(draft)
+    let saved = try await stop(stopID)
+    #expect(saved.inlineNote == "Window table")
+    #expect(saved.confirmationNumber == "NEW")
+    #expect(saved.bookingURL == "https://example.com")
+    #expect(saved.partySize == 4)
+  }
+
+  @Test
+  @MainActor
   func unchangedPickerDoesNotWriteAnExplicitStatus() async throws {
     let tripID = try await makeTrip()
     let stopID = try await makeStop(in: tripID)
