@@ -348,7 +348,7 @@ struct TwoDeviceSyncTests {
       let stop = try TripIdea.pull(ideaID: w.idea.id, into: w.trip.id, in: db)
       try TripIdea.find(stop.id).update {
         $0.bookingOpensAt = #bind(date)
-        $0.bookingOpensForDate = "2030-04-10"
+        $0.bookingOpensForDate = #bind("2030-04-10")
       }.execute(db)
       return try #require(try TripIdea.find(stop.id).fetchOne(db))
     }
@@ -369,7 +369,7 @@ struct TwoDeviceSyncTests {
 
   @Test func removingDuplicateTagsSurvivesConvergence() async throws {
     let w = try await Self.makeWorld()
-    let ids = try await w.ipad.database.write { db -> Set<Tag.ID> in
+    let ids = try await w.ipad.database.write { db -> Set<UUID> in
       let tags = [Tag(id: UUID(), name: "Patio", travelPartyID: w.party),
                   Tag(id: UUID(), name: "Patio", travelPartyID: w.party)]
       for tag in tags {
