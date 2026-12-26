@@ -62,67 +62,96 @@ extension Trip.Draft {
   }
 }
 
+private func normalizedNote(_ value: String?) -> String? {
+  let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines)
+  return trimmed?.isEmpty == false ? trimmed : nil
+}
+
+private func mergeNote(_ opened: String?, _ draft: String?, _ current: String?) -> String? {
+  normalizedNote(opened) == normalizedNote(draft) ? current : normalizedNote(draft)
+}
+
 extension TripIdea {
-  /// Merge the fields shared by the stop and freeform editors.
+  public static func merging(opened: Self, draft: Self, current: Self) -> Self {
+    var result = current
+    result.inlineNote = mergeNote(opened.inlineNote, draft.inlineNote, current.inlineNote)
+    result.inlineTitle = mergeField(opened.inlineTitle, draft.inlineTitle, current.inlineTitle)
+    if opened.inlineLatitude != draft.inlineLatitude || opened.inlineLongitude != draft.inlineLongitude {
+      result.inlineLatitude = draft.inlineLatitude
+      result.inlineLongitude = draft.inlineLongitude
+    }
+    result.confirmationNumber = mergeField(opened.confirmationNumber, draft.confirmationNumber, current.confirmationNumber)
+    result.bookingURL = mergeField(opened.bookingURL, draft.bookingURL, current.bookingURL)
+    result.partySize = mergeField(opened.partySize, draft.partySize, current.partySize)
+    result.bookingStatus = mergeField(opened.bookingStatus, draft.bookingStatus, current.bookingStatus)
+    result.pinnedDate = mergeField(opened.pinnedDate, draft.pinnedDate, current.pinnedDate)
+    if opened.bookingOpensAt != draft.bookingOpensAt || opened.bookingOpensForDate != draft.bookingOpensForDate {
+      result.bookingOpensAt = draft.bookingOpensAt
+      result.bookingOpensForDate = draft.bookingOpensForDate
+    }
+    return result
+  }
+
+  /// Apply the merged fields through the operations that maintain the itinerary.
   public static func saveEditor(opened: Self, draft: Self, editPin: Bool, in db: Database) throws {
     guard let current = try TripIdea.find(opened.id).fetchOne(db) else { return }
-    let note = mergeField(opened.inlineNote, draft.inlineNote, current.inlineNote)
-    let title = mergeField(opened.inlineTitle, draft.inlineTitle, current.inlineTitle)
-    var latitude = current.inlineLatitude
-    var longitude = current.inlineLongitude
-    if opened.inlineLatitude != draft.inlineLatitude || opened.inlineLongitude != draft.inlineLongitude {
-      latitude = draft.inlineLatitude
-      longitude = draft.inlineLongitude
-    }
+    let merged = merging(opened: opened, draft: draft, current: current)
     if current.ideaID == nil {
-      try editFreeform(stopID: current.id, title: title ?? "", note: note,
-        latitude: latitude, longitude: longitude, in: db)
+      try editFreeform(stopID: current.id, title: merged.inlineTitle ?? "", note: merged.inlineNote,
+        latitude: merged.inlineLatitude, longitude: merged.inlineLongitude, in: db)
     } else {
-      try setInlineNote(stopID: current.id, note: note, in: db)
+      try setInlineNote(stopID: current.id, note: merged.inlineNote, in: db)
     }
-    let details = BookingDetails(
-      confirmationNumber: mergeField(opened.confirmationNumber, draft.confirmationNumber, current.confirmationNumber),
-      bookingURL: mergeField(opened.bookingURL, draft.bookingURL, current.bookingURL),
-      partySize: mergeField(opened.partySize, draft.partySize, current.partySize))
-    try setBookingDetails(confirmationNumber: details.confirmationNumber, bookingURL: details.bookingURL,
-      partySize: details.partySize, stopID: current.id, in: db)
-    if opened.bookingStatus != draft.bookingStatus {
-      try setBookingStatus(draft.bookingStatus, stopID: current.id, in: db)
+    try setBookingDetails(confirmationNumber: merged.confirmationNumber, bookingURL: merged.bookingURL,
+      partySize: merged.partySize, stopID: current.id, in: db)
+    if merged.bookingStatus != current.bookingStatus {
+      try setBookingStatus(merged.bookingStatus, stopID: current.id, in: db)
     }
-    if editPin, opened.pinnedDate != draft.pinnedDate {
-      try setPinnedReservation(draft.pinnedDate.map { ReservationPin(date: $0) }, stopID: current.id, in: db)
+    if editPin, merged.pinnedDate != current.pinnedDate {
+      try setPinnedReservation(merged.pinnedDate.map { ReservationPin(date: $0) }, stopID: current.id, in: db)
     }
-    if opened.bookingOpensAt != draft.bookingOpensAt {
+    if merged.bookingOpensAt != current.bookingOpensAt || merged.bookingOpensForDate != current.bookingOpensForDate {
       try TripIdea.find(current.id).update {
-        $0.bookingOpensAt = #bind(draft.bookingOpensAt)
-        $0.bookingOpensForDate = #bind(draft.bookingOpensForDate)
+        $0.bookingOpensAt = #bind(merged.bookingOpensAt)
+        $0.bookingOpensForDate = #bind(merged.bookingOpensForDate)
       }.execute(db)
     }
   }
 }
 
 extension TripStay {
+  public static func merging(opened: Self, draft: Self, current: Self) -> Self {
+    var result = current
+    if opened.ideaID != draft.ideaID || opened.inlineTitle != draft.inlineTitle {
+      result.ideaID = draft.ideaID
+      result.inlineTitle = draft.inlineTitle
+    }
+    if opened.checkInDay != draft.checkInDay || opened.checkOutDay != draft.checkOutDay {
+      result.checkInDay = draft.checkInDay
+      result.checkOutDay = draft.checkOutDay
+    }
+    result.inlineNote = mergeNote(opened.inlineNote, draft.inlineNote, current.inlineNote)
+    result.checkInTime = mergeField(opened.checkInTime, draft.checkInTime, current.checkInTime)
+    result.checkOutTime = mergeField(opened.checkOutTime, draft.checkOutTime, current.checkOutTime)
+    result.plannedCheckInTime = mergeField(opened.plannedCheckInTime, draft.plannedCheckInTime, current.plannedCheckInTime)
+    result.plannedCheckOutTime = mergeField(opened.plannedCheckOutTime, draft.plannedCheckOutTime, current.plannedCheckOutTime)
+    result.confirmationNumber = mergeField(opened.confirmationNumber, draft.confirmationNumber, current.confirmationNumber)
+    result.bookingURL = mergeField(opened.bookingURL, draft.bookingURL, current.bookingURL)
+    result.bookingStatus = mergeField(opened.bookingStatus, draft.bookingStatus, current.bookingStatus)
+    return result
+  }
+
   public static func saveEditor(opened: Self, draft: Self, in db: Database) throws {
     guard let current = try TripStay.find(opened.id).fetchOne(db) else { return }
-    let identityChanged = opened.ideaID != draft.ideaID || opened.inlineTitle != draft.inlineTitle
-    let daysChanged = opened.checkInDay != draft.checkInDay || opened.checkOutDay != draft.checkOutDay
-    try edit(stayID: current.id,
-      ideaID: identityChanged ? draft.ideaID : current.ideaID,
-      title: identityChanged ? draft.inlineTitle : current.inlineTitle,
-      note: mergeField(opened.inlineNote, draft.inlineNote, current.inlineNote),
-      checkInDay: daysChanged ? draft.checkInDay : current.checkInDay,
-      checkOutDay: daysChanged ? draft.checkOutDay : current.checkOutDay,
-      checkInTime: mergeField(opened.checkInTime, draft.checkInTime, current.checkInTime),
-      checkOutTime: mergeField(opened.checkOutTime, draft.checkOutTime, current.checkOutTime),
-      plannedCheckInTime: mergeField(opened.plannedCheckInTime, draft.plannedCheckInTime, current.plannedCheckInTime),
-      plannedCheckOutTime: mergeField(opened.plannedCheckOutTime, draft.plannedCheckOutTime, current.plannedCheckOutTime),
-      in: db)
-    try setBookingDetails(
-      confirmationNumber: mergeField(opened.confirmationNumber, draft.confirmationNumber, current.confirmationNumber),
-      bookingURL: mergeField(opened.bookingURL, draft.bookingURL, current.bookingURL),
+    let merged = merging(opened: opened, draft: draft, current: current)
+    try edit(stayID: current.id, ideaID: merged.ideaID, title: merged.inlineTitle, note: merged.inlineNote,
+      checkInDay: merged.checkInDay, checkOutDay: merged.checkOutDay,
+      checkInTime: merged.checkInTime, checkOutTime: merged.checkOutTime,
+      plannedCheckInTime: merged.plannedCheckInTime, plannedCheckOutTime: merged.plannedCheckOutTime, in: db)
+    try setBookingDetails(confirmationNumber: merged.confirmationNumber, bookingURL: merged.bookingURL,
       stayID: current.id, in: db)
-    if opened.bookingStatus != draft.bookingStatus {
-      try setBookingStatus(draft.bookingStatus, stayID: current.id, in: db)
+    if merged.bookingStatus != current.bookingStatus {
+      try setBookingStatus(merged.bookingStatus, stayID: current.id, in: db)
     }
   }
 }

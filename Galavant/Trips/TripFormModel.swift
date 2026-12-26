@@ -90,10 +90,6 @@ final class TripFormModel {
       guard let trip = try await database.read({ db in
         try Trip.find(id).fetchOne(db)
       }) else { return }
-      draft.headerImageURL = trip.headerImageURL
-      draft.headerImageColor = trip.headerImageColor
-      draft.headerPhotographerName = trip.headerPhotographerName
-      draft.headerPhotographerUsername = trip.headerPhotographerUsername
       hasHeaderPhoto = trip.headerImage != nil
     }
   }

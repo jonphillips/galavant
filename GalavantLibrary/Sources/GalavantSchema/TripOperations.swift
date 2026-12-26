@@ -54,8 +54,14 @@ extension Trip {
     if let opened, let current {
       saving = .merging(opened: opened, draft: edited, current: Trip.Draft(current))
     }
-    if saving.certaintyStage == .someday, current?.certaintyStage != .someday {
-      saving.apply(.someday(rank: try nextSomedayRank(in: db)))
+    if saving.certaintyStage == .someday {
+      if let current, current.certaintyStage == .someday,
+        opened?.certaintyStage != .someday
+      {
+        saving.apply(current.certainty)
+      } else if current?.certaintyStage != .someday {
+        saving.apply(.someday(rank: try nextSomedayRank(in: db)))
+      }
     }
     saving.travelPartyID = try TravelParty.ensureDefault(in: db).id
     try Trip.upsert { saving }.execute(db)

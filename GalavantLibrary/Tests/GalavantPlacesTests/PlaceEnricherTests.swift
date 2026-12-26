@@ -126,6 +126,17 @@ import UniformTypeIdentifiers
         let new = try await database.read { db in try #require(try Idea.find(id).fetchOne(db)) }
         #expect(new.enrichedAt != nil)
         #expect(!new.description.isEmpty)
+        try await database.write { db in
+          var draft = Idea.Draft(new)
+          draft.url = "https://third.example"
+          try Idea.save(draft, tagNames: [], opened: Idea.Draft(new), in: db)
+        }
+        let saved = try await database.read { db in try #require(try Idea.find(id).fetchOne(db)) }
+        #expect(saved.enrichedAt == nil)
+        await PlaceEnricher().enrichIfNeeded(ideaID: id)
+        let refreshed = try await database.read { db in try #require(try Idea.find(id).fetchOne(db)) }
+        #expect(refreshed.enrichedAt != nil)
+        #expect(fetched.value.contains("https://third.example"))
       }
       #expect(fetched.value.contains("https://new.example"))
     }

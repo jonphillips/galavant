@@ -276,7 +276,12 @@ struct TwoDeviceSyncTests {
       try Trip.update(Trip.Draft(trip), certainty: .dated(start: later), in: db)
     }
     try await Self.sync(w.ipad, w.phone)
+    // A legacy or independently edited day differs from the pin's derived day.
+    try await w.ipad.database.write { db in
+      try TripIdea.find(stop.id).update { $0.dayNumber = 42 }.execute(db)
+    }
     let before = try await w.ipad.database.read { db in try TripIdea.find(stop.id).fetchOne(db)?.dayNumber }
+    #expect(before == 42)
     try await w.ipad.database.write { db in
       var draft = Trip.Draft(trip)
       draft.name = "New name"
@@ -288,4 +293,47 @@ struct TwoDeviceSyncTests {
     #expect(updated?.startDate == later)
     #expect(after == before)
   }
+  @Test func removingTagSurvivesPeerRename() async throws {
+    let w = try await Self.makeWorld()
+    let tag = try await w.ipad.database.write { db in
+      let tag = try Tag.findOrCreate(named: "Old", in: db)
+      try IdeaTag.add(tagID: tag.id, to: w.idea.id, in: db)
+      return tag
+    }
+    try await Self.sync(w.ipad, w.phone)
+    try await w.phone.database.write { db in
+      try Tag.find(tag.id).update { $0.name = "New" }.execute(db)
+    }
+    try await Self.sync(w.ipad, w.phone)
+    try await w.ipad.database.write { db in
+      try Idea.save(Idea.Draft(w.idea), tagNames: [], opened: Idea.Draft(w.idea),
+        openedTagIDs: ["Old": tag.id], in: db)
+    }
+    try await Self.sync(w.ipad, w.phone)
+    let count = try await w.phone.database.read { db in
+      try IdeaTag.where { $0.ideaID.eq(w.idea.id) }.fetchCount(db)
+    }
+    #expect(count == 0)
+  }
+
+  @Test func concurrentSomedayTransitionKeepsAssignedRank() async throws {
+    let w = try await Self.makeWorld()
+    let date = Date(timeIntervalSince1970: 1_900_000_000)
+    try await w.ipad.database.write { db in
+      try Trip.update(Trip.Draft(w.trip), certainty: .dated(start: date), in: db)
+    }
+    try await Self.sync(w.ipad, w.phone)
+    let opened = try await w.ipad.database.read { db in try #require(try Trip.find(w.trip.id).fetchOne(db)) }
+    try await w.phone.database.write { db in
+      try Trip.update(Trip.Draft(opened), certainty: .someday(rank: 0), in: db)
+      try Trip.find(opened.id).update { $0.somedayRank = 5 }.execute(db)
+    }
+    try await Self.sync(w.ipad, w.phone)
+    try await w.ipad.database.write { db in
+      try Trip.update(Trip.Draft(opened), certainty: .someday(rank: 0), opened: Trip.Draft(opened), in: db)
+    }
+    let rank = try await w.ipad.database.read { db in try Trip.find(opened.id).fetchOne(db)?.somedayRank }
+    #expect(rank == 5)
+  }
+
 }

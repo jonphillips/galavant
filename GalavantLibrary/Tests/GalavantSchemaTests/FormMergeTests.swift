@@ -63,6 +63,44 @@ import Testing
     #expect(merged.visitedRolledUpAt == nil)
   }
 
+  @Test func everyCertaintyPayloadSurvivesBothDirections() {
+    let blank = Trip.Draft(Trip(id: UUID()))
+    for certainty in [Certainty.someday(rank: 5), .targeted(year: 2031, quarter: .q3),
+                      .dated(start: Date(timeIntervalSince1970: 1000))] {
+      var full = blank
+      full.apply(certainty)
+      #expect(Trip.Draft.merging(opened: blank, draft: full, current: blank).certainty == certainty)
+      #expect(Trip.Draft.merging(opened: blank, draft: blank, current: full).certainty == certainty)
+    }
+  }
+
+  @Test func whitespaceOnlyNotesPreserveCurrent() {
+    let opened = TripIdea(id: UUID(), tripID: UUID(), ideaID: nil, inlineNote: " Patio ")
+    var draft = opened
+    draft.inlineNote = "Patio"
+    var current = opened
+    current.inlineNote = "Window table"
+    #expect(TripIdea.merging(opened: opened, draft: draft, current: current).inlineNote == "Window table")
+    let stay = TripStay(id: UUID(), tripID: UUID(), ideaID: nil, inlineNote: " Patio ")
+    var edited = stay
+    edited.inlineNote = "Patio"
+    var latest = stay
+    latest.inlineNote = "Window table"
+    #expect(TripStay.merging(opened: stay, draft: edited, current: latest).inlineNote == "Window table")
+  }
+
+  @Test func openingDateAndMealDateMoveTogether() {
+    let date = Date(timeIntervalSince1970: 1000)
+    var opened = TripIdea(id: UUID(), tripID: UUID(), ideaID: nil)
+    opened.bookingOpensAt = date
+    opened.bookingOpensForDate = "2030-04-10"
+    var draft = opened
+    draft.bookingOpensForDate = "2030-04-11"
+    let merged = TripIdea.merging(opened: opened, draft: draft, current: opened)
+    #expect(merged.bookingOpensAt == date)
+    #expect(merged.bookingOpensForDate == "2030-04-11")
+  }
+
   @Test func groupedFieldsUseTheEntireDraftWhenOnePartChanges() {
     let opened = Idea.Draft(Idea(id: UUID(), latitude: 1, longitude: 2, openingHours: "Old"))
     var draft = opened

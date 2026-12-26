@@ -18,6 +18,7 @@ final class IdeaFormModel {
   var draft: Idea.Draft
   private var opened: Idea.Draft
   private var openedTagNames: [String] = []
+  private var openedTagIDs: [String: Tag.ID] = [:]
   var tagNames: [String] = []
   /// The hand-editable structured weekday hours (ADR-0029 §5), decoded from the draft.
   /// The editor mutates this; `structuredHoursEdited()` writes it back to the draft
@@ -136,6 +137,7 @@ final class IdeaFormModel {
     draft.id = id
     opened = draft
     openedTagNames = tagNames
+    await loadTags()
     await reloadImages()
     await enrichSavedIdea(id)
     await mergeEnrichedFacts()
@@ -506,7 +508,7 @@ final class IdeaFormModel {
     return withErrorReporting {
       try database.write { db in
         try Idea.save(draft, tagNames: tagNames, opened: opened.id == nil ? nil : opened,
-          openedTagNames: openedTagNames, in: db)
+          openedTagNames: openedTagNames, openedTagIDs: openedTagIDs, in: db)
       }
     }
   }
@@ -525,12 +527,13 @@ final class IdeaFormModel {
   private func loadTags() async {
     guard let id = draft.id else { return }
     await withErrorReporting {
-      tagNames = try await database.read { db in
+      let tags = try await database.read { db in
         try IdeaTag.where { $0.ideaID.eq(id) }
           .fetchAll(db)
-          .compactMap { try Tag.find($0.tagID).fetchOne(db)?.name }
-          .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+          .compactMap { try Tag.find($0.tagID).fetchOne(db) }
       }
+      tagNames = tags.map(\.name).sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+      openedTagIDs = Dictionary(tags.map { ($0.name, $0.id) }, uniquingKeysWith: { first, _ in first })
       openedTagNames = tagNames
     }
   }

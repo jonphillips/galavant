@@ -33,6 +33,7 @@ extension Idea {
     tagNames: [String],
     opened: Idea.Draft? = nil,
     openedTagNames: [String]? = nil,
+    openedTagIDs: [String: Tag.ID]? = nil,
     in db: Database
   ) throws -> Idea.ID {
     var saving = draft
@@ -47,18 +48,22 @@ extension Idea {
       throw PoolError.ideaSaveFailed
     }
 
-    var names = Set(tagNames)
-    if let openedTagNames {
-      let existingNames = try Set(
-        IdeaTag.where { $0.ideaID.eq(ideaID) }.fetchAll(db)
-          .compactMap { try Tag.find($0.tagID).fetchOne(db)?.name }
-      )
-      names = mergeSelection(opened: Set(openedTagNames), draft: names, current: existingNames)
-    }
-    let desired = try Set(names.map { try Tag.findOrCreate(named: $0, in: db).id })
     let existing = try Set(
       IdeaTag.where { $0.ideaID.eq(ideaID) }.fetchAll(db).map(\.tagID)
     )
+    let desired: Set<Tag.ID>
+    if let openedTagIDs {
+      let openedNames = Set(openedTagIDs.keys)
+      let removed = Set(openedNames.subtracting(tagNames).compactMap { openedTagIDs[$0] })
+      let added = try Set(Set(tagNames).subtracting(openedNames).map { try Tag.findOrCreate(named: $0, in: db).id })
+      desired = existing.subtracting(removed).union(added)
+    } else if let openedTagNames {
+      let existingNames = try Set(existing.compactMap { try Tag.find($0).fetchOne(db)?.name })
+      let names = mergeSelection(opened: Set(openedTagNames), draft: Set(tagNames), current: existingNames)
+      desired = try Set(names.map { try Tag.findOrCreate(named: $0, in: db).id })
+    } else {
+      desired = try Set(tagNames.map { try Tag.findOrCreate(named: $0, in: db).id })
+    }
     for tagID in desired.subtracting(existing) {
       try IdeaTag.add(tagID: tagID, to: ideaID, in: db)
     }
