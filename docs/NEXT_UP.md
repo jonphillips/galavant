@@ -1,6 +1,6 @@
-# Next Up — A form saves only what you changed
+# Next Up — One row per day, idea and photo
 
-**Slices:** effort `forms-save-what-changed`, one PR
-**Briefs:** [docs/efforts/forms-save-what-changed.md](efforts/forms-save-what-changed.md)
+**Slices:** effort `one-row-per-slot`
+**Briefs:** [docs/efforts/one-row-per-slot.md](efforts/one-row-per-slot.md)
 **Done when:** per the brief
 **Owed:** see [device-passes.md](device-passes.md)

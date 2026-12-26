@@ -4,7 +4,7 @@ Status: Ready
 Summary: Saving an open idea, trip, stop, stay or taste profile no longer puts back old values over what the other person changed meanwhile, and changing an idea's link gets the new page read. No schema change.
 
 Takes `docs/bugs.md` **stale-forms** and **enrichment-of-old-link**.
-Related: [2026-12-24 bug hunt](../reviews/2026-12-24-bug-hunt.md) (failing tests and the two-device harness), ADR-0026
+Related: [2026-12-24 bug hunt](../../reviews/2026-12-24-bug-hunt.md) (failing tests and the two-device harness), ADR-0026
 (notes are yours), ADR-0056 (booking fields), jon-platform `docs/ios/persistence-and-sync.md`.
 
 ## Why
@@ -85,7 +85,7 @@ back to blank, and sync sends that blank to her as your newest edit.
 
 ## Out of scope
 
-- The Michelin picker in the idea form, which [one-row-per-slot](one-row-per-slot.md) takes.
+- The Michelin picker in the idea form, which [one-row-per-slot](../one-row-per-slot.md) takes.
 - Taste notes and settings with one writer.
 - Telling you that the other person changed something while you were editing.
 
