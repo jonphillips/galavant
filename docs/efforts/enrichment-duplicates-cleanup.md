@@ -1,0 +1,50 @@
+# Effort — Clear the photos and ratings enrichment doubled
+
+Status: Ready
+Summary: Ideas that two devices enriched before #303 lose their doubled photos and ratings, once and the same way on every device. It deletes synced rows in the real library, so merging this plan is Jon's approval for that. No schema change.
+
+Takes `docs/bugs.md` **enrichment-duplicates-remain**.
+Related: #303 (which stopped new ones), ADR-0019 §3 (what makes two ratings the same), ADR-0049 D2 (a restore is a
+two-person event), jon-platform `docs/ios/persistence-and-sync.md` law 3.
+
+## Decisions
+
+1. **What counts as a duplicate.** Photos: the same `ideaID` and the same non-nil `sourceURL`. Ratings: the same
+   `ideaID`, source name, kind and value, ignoring case, and not `.manual`. This is `EvaluationKey`; reuse it. A photo
+   you picked or pasted has no URL and is never touched.
+2. **The lowest ID stays**, through `convergingByKey`. A row is deleted only when a lower one is there, so the
+   lowest is never deleted and a group can't empty, even if one device hasn't received every copy yet.
+3. **Carry over first, then delete, in one transaction.**
+   - A photo: if a removed row was the header, the kept one becomes it. It also takes the group's lowest `sortRank`.
+   - A rating: the kept row's nil `evaluationDate`, `guideYear`, `lastVerifiedAt`, `sourceURL` and `summary` fill from the
+     removed rows, lowest ID first. No screen edits a stored rating today, so there are no other hand corrections to keep.
+   - An idea left with two header photos keeps the one it shows now: lowest `sortRank`, then lowest ID.
+4. **Only update and delete.** Never insert, and never move a row to its derived ID: that would delete and re-add a
+   synced record.
+5. **It runs at each launch**, from `AppContainer`'s `.task`, and writes nothing when there's nothing to do. A run-once
+   flag would miss rows that arrive later from a phone still on an old build.
+6. **Read without the image bytes.** Select only `id`, `ideaID`, `sourceURL`, `sortRank` and `isHeader`.
+7. **The plan is a pure function** in `GalavantSchema`: rows in, updates and deletions out. A thin operation applies it.
+   Log the counts it removed; show nothing on screen.
+
+## Tests
+
+- The pure plan: two and three copies, a header on a removed copy, two headers, different case in the source name, a
+  manual rating beside an identical fetched one (both stay), photos with no URL (all stay), no duplicates (an empty plan).
+- Two devices, in the shared harness: seed both with random-ID doubles, clean each **before** they sync, then sync → the
+  same single rows on both, one header. Then one device holding only some of the copies cleans first → still one row, and
+  never none.
+- A second run plans nothing. After a cleanup, `PlaceEnricher.refetchImages` updates the kept rows and adds none.
+
+**Verification:** `scripts/verify`, per `docs/verification.md`.
+
+**Done when:** the tests above pass and closeout has run.
+
+## Out of scope
+
+- The same photo under two URLs, or two ratings that disagree.
+- Duplicate ideas, tags or stops.
+
+## Device gate (Jon)
+
+- **enrichment-duplicates-cleanup:** (risk) Before updating, make a backup in Settings on your iPhone, and find an idea with doubled photos. Install the build on your iPhone, then the iPad → that idea shows each photo once with the same cover, its ratings once, and Settings → Sync returns to "Up to date" on both.
