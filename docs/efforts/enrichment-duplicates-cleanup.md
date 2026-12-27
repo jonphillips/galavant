@@ -20,6 +20,10 @@ two-person event), jon-platform `docs/ios/persistence-and-sync.md` law 3.
    - A rating: the kept row's nil `evaluationDate`, `guideYear`, `lastVerifiedAt`, `sourceURL` and `summary` fill from the
      removed rows, lowest ID first. No screen edits a stored rating today, so there are no other hand corrections to keep.
    - An idea left with two header photos keeps the one it shows now: lowest `sortRank`, then lowest ID.
+   - **Accepted limit** (#309): with three or more copies, if no device holds them all, what only the highest copy
+     carries can be lost: the phone moves it to a middle copy that the iPad is deleting. The lowest row still stays. Add
+     no retention rule, sync gate or header repair for this. Two copies can't lose anything, and the device gate has both
+     devices fully synced before either cleans.
 4. **Only update and delete.** Never insert, and never move a row to its derived ID: that would delete and re-add a
    synced record.
 5. **It runs at each launch**, from `AppContainer`'s `.task`, and writes nothing when there's nothing to do. A run-once
@@ -54,4 +58,4 @@ two-person event), jon-platform `docs/ios/persistence-and-sync.md` law 3.
 
 ## Device gate (Jon)
 
-- **enrichment-duplicates-cleanup:** (risk) Before updating, make a backup in Settings on your iPhone, and find an idea with doubled photos. Install the build on your iPhone, then the iPad → that idea shows each photo once with the same cover, its ratings once, and Settings → Sync returns to "Up to date" on both.
+- **enrichment-duplicates-cleanup:** (risk) Before updating, open Galavant on your iPhone and iPad and wait until Settings → Sync says "Up to date" on both. Make a backup in Settings on your iPhone, and find an idea with doubled photos. Install the build on your iPhone, then the iPad → that idea shows each photo once with the same cover, its ratings once, and Settings → Sync returns to "Up to date" on both.
