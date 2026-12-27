@@ -118,12 +118,11 @@ production key in good standing.
 - **ADR-0006 (no version suffixes; flat Trip columns):** header fields are flat columns on
   `Trip`, plainly named.
 
-## Amendment, 2026-12-27: the URL column carries the credit
+## Accepted limitation, 2026-12-27
 
-Sync merges each column on its own, so two offline picks could show one photo with the other's credit. `headerImageURL`
-now stores the photo's URL plus a fragment holding the color, name and username, and that column alone decides what the
-header shows. The other three columns are still written, for older builds, and are read only when the URL has no
-fragment. Still no new table or column. Brief: [trip-header-credit](../efforts/trip-header-credit.md).
+Sync merges each column on its own, so if two people pick a header for the same trip while offline, the winning photo can
+show the other's credit. Jon chose not to fix it; picking the photo again corrects it. Don't refile it as a bug. The
+worked-out fix is in [trip-header-credit](../efforts/archive/trip-header-credit.md).
 
 ## Consequences
 

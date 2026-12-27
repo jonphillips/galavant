@@ -3,6 +3,12 @@
 History, newest first. The PR that completes a dispatch adds its entry naming its branch
 (jon-platform ADR-0005 D5). No dispatch reads this file.
 
+## 2026-12-27 — The header photo credit fix is dropped (plan PR `plan/drop-trip-header-credit`)
+
+- **Result:** Jon chose not to fix **trip-header-credit-merge**. Its brief is archived unbuilt, and ADR-0032 records the
+  limitation as accepted.
+- **Verification:** docs only.
+
 ## 2026-12-27 — Overlapping device passes folded, 21 to 18 (plan PR `plan/trip-header-credit`)
 
 - **Result:** Three owed passes are folded into others that use the same screens or the same moment. No check was dropped.

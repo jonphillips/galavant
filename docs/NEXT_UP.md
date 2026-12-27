@@ -1,6 +1,5 @@
-# Next Up — A trip's header photo keeps its own credit
+# Next Up — nothing dispatched
 
-**Slices:** effort `trip-header-credit`, one PR
-**Briefs:** [docs/efforts/trip-header-credit.md](efforts/trip-header-credit.md)
-**Done when:** per the brief
+Nothing dispatched.
+
 **Owed:** see [device-passes.md](device-passes.md)
