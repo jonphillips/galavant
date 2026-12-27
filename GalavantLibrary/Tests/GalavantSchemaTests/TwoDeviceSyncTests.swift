@@ -97,6 +97,38 @@ struct TwoDeviceSyncTests {
     return World(ipad: ipad, phone: phone, party: seeded.0, trip: seeded.1, idea: seeded.2, regions: seeded.3)
   }
 
+  @Test func convergingTwoPartiesKeepsStopsOnTheOtherDevice() async throws {
+    let w = try await Self.makeWorld()
+    // A second party with content: a device that made a trip before its first sync. Higher ID, so it loses.
+    let stray = UUID(uuidString: "FFFFFFFF-FFFF-4FFF-BFFF-FFFFFFFFFFFF")!
+    let stopID = try await Self.at(30) {
+      try await w.phone.database.write { db -> UUID in
+        try TravelParty.insert { TravelParty.Draft(TravelParty(id: stray)) }.execute(db)
+        let trip = Trip(id: UUID(), name: "Stray trip", lengthInDays: 3, travelPartyID: stray)
+        try Trip.insert { Trip.Draft(trip) }.execute(db)
+        let idea = Idea(id: UUID(), name: "Stray idea", travelPartyID: stray)
+        try Idea.insert { Idea.Draft(idea) }.execute(db)
+        return try TripIdea.pull(ideaID: idea.id, into: trip.id, in: db).id
+      }
+    }
+    try await Self.at(40) { try await Self.sync(w.ipad, w.phone) }
+    #expect(try await w.ipad.database.read { db in try TripIdea.find(stopID).fetchOne(db) } != nil, "setup: stop on iPad")
+    // iPad converges; the phone only receives.
+    try await Self.at(50) {
+      _ = try await w.ipad.database.write { db in try TravelParty.ensureDefault(in: db) }
+      try await w.ipad.send()
+      try await w.phone.fetch()
+    }
+    for (name, device) in [("ipad", w.ipad), ("phone", w.phone)] {
+      let (parties, trips, stop) = try await device.database.read { db in
+        (try TravelParty.fetchCount(db), try Trip.fetchCount(db), try TripIdea.find(stopID).fetchOne(db))
+      }
+      #expect(parties == 1, "\(name)")
+      #expect(trips == 2, "\(name)")
+      #expect(stop != nil, "\(name) lost the stop")
+    }
+  }
+
   @Test func control_columnMergeWorksWhenNoFormIsOpen() async throws {
     let w = try await Self.makeWorld()
     let id = w.idea.id
