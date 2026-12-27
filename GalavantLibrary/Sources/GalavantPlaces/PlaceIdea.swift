@@ -35,8 +35,9 @@ extension TripIdea {
       longitude: place.longitude, url: place.url ?? "",
       mapItemIdentifier: place.mapItemIdentifier)
     let ideaID = try Idea.resolveCapture(capture, travelPartyID: travelPartyID, in: db).ideaID
-    let allStops = try TripIdea.where { $0.tripID.eq(tripID) && $0.ideaID.eq(ideaID) }.fetchAll(db)
-    let stops = allStops.filter(\.isActive)
+    let tripStops = try TripIdea.where { $0.tripID.eq(tripID) }.fetchAll(db)
+    let allStops = tripStops.filter { $0.ideaID == ideaID }
+    let stops = TripIdea.effectiveActiveEntries(tripStops).filter { $0.ideaID == ideaID }
       .sorted { $0.id.uuidString < $1.id.uuidString }
     if let stop = stops.first(where: { $0.dayNumber == day && !linkedStopIDs.contains($0.id) }) {
       return stop.id

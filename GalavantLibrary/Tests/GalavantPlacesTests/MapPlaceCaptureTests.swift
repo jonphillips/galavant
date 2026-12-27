@@ -143,7 +143,7 @@ import Testing
         inactive.isActive = false
         try TripIdea.insert { TripIdea.Draft(inactive) }.execute(db)
         let visible = try TripIdea.add(Self.place, newIdeaID: UUID(), toDay: 3, of: trip.id, in: db)
-        #expect(visible != inactive.id)
+        #expect(visible == inactive.id)
         #expect(try TripIdea.find(visible).fetchOne(db)?.dayNumber == 3)
       }
     }

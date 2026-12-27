@@ -44,7 +44,7 @@ final class SettingsModel {
       sharedTasteSummary = firstLine.isEmpty ? "Not set" : firstLine
     } catch {
       travelPartyID = nil
-      sharingAccess = .checking
+      sharingAccess = .unavailable
       sharedTasteSummary = "Not set"
     }
   }
@@ -74,6 +74,7 @@ final class SettingsModel {
 
 enum TravelPartySharingAccess: Equatable {
   case checking
+  case unavailable
   case owner
   case participant(String?)
 
@@ -87,6 +88,7 @@ enum TravelPartySharingAccess: Equatable {
   var description: String {
     switch self {
     case .checking: "Checking sharing…"
+    case .unavailable: "Sharing unavailable"
     case .owner: "Share Travel Party"
     case let .participant(name?): "Shared by \(name)"
     case .participant(nil): "Shared with you"
