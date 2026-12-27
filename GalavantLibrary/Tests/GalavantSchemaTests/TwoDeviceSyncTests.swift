@@ -97,6 +97,152 @@ struct TwoDeviceSyncTests {
     return World(ipad: ipad, phone: phone, party: seeded.0, trip: seeded.1, idea: seeded.2, regions: seeded.3)
   }
 
+  @Test func convergingTwoPartiesKeepsStopsOnTheOtherDevice() async throws {
+    let w = try await Self.makeWorld()
+    // A second party with content: a device that made a trip before its first sync. Higher ID, so it loses.
+    let stray = UUID(uuidString: "FFFFFFFF-FFFF-4FFF-BFFF-FFFFFFFFFFFF")!
+    let stopID = try await Self.at(30) {
+      try await w.phone.database.write { db -> UUID in
+        try TravelParty.insert { TravelParty.Draft(TravelParty(id: stray)) }.execute(db)
+        let trip = Trip(id: UUID(), name: "Stray trip", lengthInDays: 3, travelPartyID: stray)
+        try Trip.insert { Trip.Draft(trip) }.execute(db)
+        let idea = Idea(id: UUID(), name: "Stray idea", travelPartyID: stray)
+        try Idea.insert { Idea.Draft(idea) }.execute(db)
+        return try TripIdea.pull(ideaID: idea.id, into: trip.id, in: db).id
+      }
+    }
+    try await Self.at(40) { try await Self.sync(w.ipad, w.phone) }
+    #expect(try await w.ipad.database.read { db in try TripIdea.find(stopID).fetchOne(db) } != nil, "setup: stop on iPad")
+    // iPad converges; the phone only receives.
+    try await Self.at(50) {
+      _ = try await w.ipad.database.write { db in try TravelParty.ensureDefault(in: db) }
+      try await w.ipad.send()
+      try await w.phone.fetch()
+    }
+    for (name, device) in [("ipad", w.ipad), ("phone", w.phone)] {
+      let (parties, trips, stop) = try await device.database.read { db in
+        (try TravelParty.fetchCount(db), try Trip.fetchCount(db), try TripIdea.find(stopID).fetchOne(db))
+      }
+      #expect(parties == 1, "\(name)")
+      #expect(trips == 2, "\(name)")
+      #expect(stop != nil, "\(name) lost the stop")
+    }
+  }
+
+  @Test func enrichmentCleanupConvergesAcrossDevices() async throws {
+    let w = try await Self.makeWorld()
+    let ideaID = w.idea.id
+    let ids = (0..<3).map { _ in UUID() }.sorted { $0.uuidString < $1.uuidString }
+    let ratingIDs = (0..<3).map { _ in UUID() }.sorted { $0.uuidString < $1.uuidString }
+    for device in [w.ipad, w.phone] {
+      try await Self.at(30) {
+        try await device.database.write { db in
+          for (index, id) in ids.enumerated() {
+            let photo = ImageAsset(id: id, ideaID: ideaID, display: Data([1]), thumbnail: Data([2]),
+              sourceURL: "https://example.com/photo", sortRank: index, isHeader: index == 2)
+            try ImageAsset.insert { photo }.execute(db)
+            let rating = IdeaEvaluation(id: ratingIDs[index], travelPartyID: w.party, ideaID: ideaID,
+              sourceName: "Guide", kind: .stars, nativeValueText: "Three", nativeDisplay: "★★★",
+              recordedAt: Date(timeIntervalSince1970: 0), confidence: .official, staleness: .current,
+              summary: index == 2 ? "Details" : nil)
+            try IdeaEvaluation.insert { rating }.execute(db)
+          }
+        }
+      }
+    }
+    for device in [w.ipad, w.phone] {
+      try await Self.at(50) {
+        let counts = try await device.database.write { db in try EnrichmentCleanup.run(in: db) }
+        #expect(counts.photos == 2 && counts.evaluations == 2)
+      }
+    }
+    try await Self.at(60) { try await Self.sync(w.ipad, w.phone) }
+    for device in [w.ipad, w.phone] {
+      let (photos, ratings) = try await device.database.read { db in
+        (try ImageAsset.where { $0.ideaID.eq(ideaID) }.fetchAll(db),
+         try IdeaEvaluation.where { $0.ideaID.eq(ideaID) }.fetchAll(db))
+      }
+      #expect(photos.map(\.id) == [ids[0]])
+      #expect(photos.first?.isHeader == true)
+      #expect(ratings.map(\.id) == [ratingIDs[0]])
+      #expect(ratings.first?.summary == "Details")
+      let counts = try await device.database.write { db in try EnrichmentCleanup.run(in: db) }
+      #expect(counts.photos == 0 && counts.evaluations == 0)
+    }
+    // The phone has two copies of a new photo; the iPad has only the survivor.
+    let subsetID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
+    try await Self.at(70) {
+      for device in [w.ipad, w.phone] {
+        try await device.database.write { db in
+          try ImageAsset.insert {
+            ImageAsset(id: subsetID, ideaID: ideaID, display: Data([1]), thumbnail: Data([2]),
+              sourceURL: "https://example.com/other")
+          }.execute(db)
+          if device === w.phone {
+            try ImageAsset.insert {
+              ImageAsset(id: UUID(), ideaID: ideaID, display: Data([1]), thumbnail: Data([2]),
+                sourceURL: "https://example.com/other")
+            }.execute(db)
+          }
+        }
+      }
+      let counts = try await w.phone.database.write { db in try EnrichmentCleanup.run(in: db) }
+      #expect(counts.photos == 1)
+      let retained = try await w.phone.database.read { db in try ImageAsset.find(subsetID).fetchOne(db) }
+      #expect(retained != nil)
+    }
+    try await Self.at(80) { try await Self.sync(w.ipad, w.phone) }
+    for device in [w.ipad, w.phone] {
+      let photos = try await device.database.read { db in
+        try ImageAsset.where { $0.ideaID.eq(ideaID) }.fetchAll(db)
+      }
+      #expect(photos.filter { $0.sourceURL == "https://example.com/other" }.map(\.id) == [subsetID])
+    }
+  }
+
+  @Test func cleanupOnADeviceMissingTheLowestCopyStillConverges() async throws {
+    let w = try await Self.makeWorld()
+    let ideaID = w.idea.id
+    let ids = (1...3).map { UUID(uuidString: "00000000-0000-0000-0000-00000000000\($0)")! }
+    func insert(_ id: UUID, on device: Device) async throws {
+      try await device.database.write { db in
+        try ImageAsset.insert {
+          ImageAsset(id: id, ideaID: ideaID, display: Data([1]), thumbnail: Data([2]),
+            sourceURL: "https://example.com/photo", isHeader: true)
+        }.execute(db)
+      }
+    }
+    func photos(on device: Device) async throws -> [ImageAsset] {
+      try await device.database.read { db in try ImageAsset.where { $0.ideaID.eq(ideaID) }.fetchAll(db) }
+    }
+    // Both devices hold the two higher copies. Only the iPad has the lowest, not sent yet.
+    try await Self.at(30) {
+      for id in ids.dropFirst() { try await insert(id, on: w.ipad) }
+      try await Self.sync(w.ipad, w.phone)
+    }
+    try await Self.at(40) { try await insert(ids[0], on: w.ipad) }
+    #expect(Set(try await photos(on: w.phone).map(\.id)) == Set(ids.dropFirst()), "setup: the phone's subset")
+
+    try await Self.at(50) {
+      _ = try await w.phone.database.write { db in try EnrichmentCleanup.run(in: db) }
+    }
+    #expect(try await photos(on: w.phone).map(\.id) == [ids[1]])
+    try await Self.at(60) { try await Self.sync(w.ipad, w.phone) }
+    for device in [w.ipad, w.phone] {
+      #expect(Set(try await photos(on: device).map(\.id)) == Set(ids.prefix(2)))
+    }
+
+    try await Self.at(70) {
+      _ = try await w.ipad.database.write { db in try EnrichmentCleanup.run(in: db) }
+      try await Self.sync(w.ipad, w.phone)
+    }
+    for device in [w.ipad, w.phone] {
+      let kept = try await photos(on: device)
+      #expect(kept.map(\.id) == [ids[0]])
+      #expect(kept.first?.isHeader == true)
+    }
+  }
+
   @Test func control_columnMergeWorksWhenNoFormIsOpen() async throws {
     let w = try await Self.makeWorld()
     let id = w.idea.id

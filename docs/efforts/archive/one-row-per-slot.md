@@ -80,7 +80,7 @@ On a throwaway prototype of D3, D7 and D8, against the hunt's two-device harness
 ## Out of scope
 
 - Clearing duplicates already in the store, apart from the ones D1's writes meet. Photos and ratings that enrichment
-  doubled are [enrichment-duplicates-cleanup](../enrichment-duplicates-cleanup.md).
+  doubled are [enrichment-duplicates-cleanup](enrichment-duplicates-cleanup.md).
 - Two devices each adding the same idea to the pool.
 
 ## Device gate (Jon)

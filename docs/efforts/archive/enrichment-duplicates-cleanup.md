@@ -20,6 +20,10 @@ two-person event), jon-platform `docs/ios/persistence-and-sync.md` law 3.
    - A rating: the kept row's nil `evaluationDate`, `guideYear`, `lastVerifiedAt`, `sourceURL` and `summary` fill from the
      removed rows, lowest ID first. No screen edits a stored rating today, so there are no other hand corrections to keep.
    - An idea left with two header photos keeps the one it shows now: lowest `sortRank`, then lowest ID.
+   - **Accepted limit** (#309): with three or more copies, if no device holds them all, what only the highest copy
+     carries can be lost: the phone moves it to a middle copy that the iPad is deleting. The lowest row still stays. Add
+     no retention rule, sync gate or header repair for this. Two copies can't lose anything, and the device gate has both
+     devices fully synced before either cleans.
 4. **Only update and delete.** Never insert, and never move a row to its derived ID: that would delete and re-add a
    synced record.
 5. **It runs at each launch**, from `AppContainer`'s `.task`, and writes nothing when there's nothing to do. A run-once
@@ -29,7 +33,7 @@ two-person event), jon-platform `docs/ios/persistence-and-sync.md` law 3.
    Log the counts it removed; show nothing on screen.
 8. **party-merge-loses-stops: a test, no app change.** jon-platform #403 fixed the cause: the receiving device now moves
    rows before it deletes their old parent. Copy `convergingTwoPartiesKeepsStopsOnTheOtherDevice` from the
-   [2026-12-24 bug hunt](../reviews/2026-12-24-bug-hunt.md) into `TwoDeviceSyncTests`, whose harness it already fits. Give
+   [2026-12-24 bug hunt](../../reviews/2026-12-24-bug-hunt.md) into `TwoDeviceSyncTests`, whose harness it already fits. Give
    it its own commit. The architect ran it there on 2026-12-26 with #403 merged, and all 26 tests in the suite passed. If it
    fails for you, ask in the PR (`question-for-architect`); don't work around it in the app.
 
@@ -54,4 +58,4 @@ two-person event), jon-platform `docs/ios/persistence-and-sync.md` law 3.
 
 ## Device gate (Jon)
 
-- **enrichment-duplicates-cleanup:** (risk) Before updating, make a backup in Settings on your iPhone, and find an idea with doubled photos. Install the build on your iPhone, then the iPad → that idea shows each photo once with the same cover, its ratings once, and Settings → Sync returns to "Up to date" on both.
+- **enrichment-duplicates-cleanup:** (risk) Before updating, open Galavant on your iPhone and iPad and wait until Settings → Sync says "Up to date" on both. Make a backup in Settings on your iPhone, and find an idea with doubled photos. Install the build on your iPhone, then the iPad → that idea shows each photo once with the same cover, its ratings once, and Settings → Sync returns to "Up to date" on both.

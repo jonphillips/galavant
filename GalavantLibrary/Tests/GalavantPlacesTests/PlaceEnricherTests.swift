@@ -243,6 +243,7 @@ import UniformTypeIdentifiers
   func refetchImages() async throws {
     let ideaID = UUID()
     let fetchCount = LockIsolated(0)
+    let refreshed = LockIsolated(false)
     try await withDependencies {
       try $0.bootstrapDatabase()
       $0.uuid = .incrementing
@@ -250,7 +251,9 @@ import UniformTypeIdentifiers
         fetchCount.withValue { $0 += 1 }
         return fetchedDocument(Self.websiteHTML, at: url)
       }
-      $0.imageFetcher = ImageFetcher { url in Self.png(for: url) }
+      $0.imageFetcher = ImageFetcher { url in
+        Self.png(for: refreshed.value ? url.appending(queryItems: [URLQueryItem(name: "revision", value: "2")]) : url)
+      }
       $0.imageRecommender = .testValue
     } operation: {
       @Dependency(\.defaultDatabase) var database
@@ -274,17 +277,34 @@ import UniformTypeIdentifiers
       }
       #expect(firstImages.count == 2)
 
+      // Old builds could store the same URL under a random ID.
+      let original = try #require(firstImages.first)
+      try await database.write { db in
+        try ImageAsset.insert {
+          ImageAsset(id: UUID(uuidString: "FFFFFFFF-FFFF-4FFF-BFFF-FFFFFFFFFFFF")!,
+            ideaID: ideaID, display: original.display, thumbnail: original.thumbnail,
+            sourceURL: original.sourceURL, sortRank: original.sortRank)
+        }.execute(db)
+        _ = try EnrichmentCleanup.run(in: db)
+      }
       let manualHeaderID = try #require(firstImages.last?.id)
       try await database.write { db in
         try ImageAsset.setHeader(manualHeaderID, ideaID: ideaID, in: db)
       }
 
+      refreshed.withValue { $0 = true }
       #expect(await enricher.refetchImages(ideaID: ideaID) == .refreshed(storedCount: 2))
       #expect(await enricher.refetchImages(ideaID: ideaID) == .refreshed(storedCount: 2))
       let (images, idea) = try await database.read { db in
         try (ImageAsset.images(forIdea: ideaID, in: db), Idea.find(ideaID).fetchOne(db))
       }
       #expect(fetchCount.value == 3)
+      #expect(Set(images.map(\.id)) == Set(firstImages.map(\.id)))
+      for image in images {
+        let original = try #require(firstImages.first { $0.id == image.id })
+        #expect(image.display != original.display)
+        #expect(image.thumbnail != original.thumbnail)
+      }
       #expect(images.count == 2)
       #expect(images.first(where: \.isHeader)?.id == manualHeaderID)
       #expect(idea?.enrichedAt == Date(timeIntervalSince1970: 1_700_000_000))
