@@ -33,7 +33,7 @@ two-person event), jon-platform `docs/ios/persistence-and-sync.md` law 3.
    Log the counts it removed; show nothing on screen.
 8. **party-merge-loses-stops: a test, no app change.** jon-platform #403 fixed the cause: the receiving device now moves
    rows before it deletes their old parent. Copy `convergingTwoPartiesKeepsStopsOnTheOtherDevice` from the
-   [2026-12-24 bug hunt](../reviews/2026-12-24-bug-hunt.md) into `TwoDeviceSyncTests`, whose harness it already fits. Give
+   [2026-12-24 bug hunt](../../reviews/2026-12-24-bug-hunt.md) into `TwoDeviceSyncTests`, whose harness it already fits. Give
    it its own commit. The architect ran it there on 2026-12-26 with #403 merged, and all 26 tests in the suite passed. If it
    fails for you, ask in the PR (`question-for-architect`); don't work around it in the app.
 

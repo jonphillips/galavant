@@ -3,6 +3,13 @@
 History, newest first. The PR that completes a dispatch adds its entry naming its branch
 (jon-platform ADR-0005 D5). No dispatch reads this file.
 
+## 2026-12-27 — Clear the photos and ratings enrichment doubled (`effort/enrichment-duplicates-cleanup`)
+
+- **Result:** Launch cleanup converges duplicate sourced photos and ratings, preserving metadata and the displayed cover where available. Added regression coverage for party convergence, cleanup and refetch.
+- **Verification:** Ran against 3c2998b (pushed to origin/effort/enrichment-duplicates-cleanup). Passed: scripts/app-tests; xcodebuild test -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile -only-testing:GalavantTests; scripts/check-drift.sh; xcodebuild build-for-testing -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO; swift test --package-path GalavantMCP; swift test --package-path GalavantLibrary; swiftlint lint --strict; swift test --package-path GalavantLibrary --filter EnrichmentCleanupTests|enrichmentCleanupConvergesAcrossDevices|refetchImages. Failed: none. 797 library tests and 113 app tests passed with existing known issues; focused cleanup, party sync and refetch tests passed.
+- **Waits:** 4 polls (0 short), 0.3M of 3.6M input
+- **Owed:** enrichment-duplicates-cleanup's device gate, in [device-passes.md](device-passes.md).
+
 ## 2026-12-27 — Captured names, all-day events, and three small fixes (`effort/capture-and-calendar-fixes`)
 
 - **Result:** Preserved punctuation and entities in captured names, corrected page decoding and all-day calendar ranges, and kept separate visits on their original days. Restricted sharing controls to the owner and improved day pin contrast.

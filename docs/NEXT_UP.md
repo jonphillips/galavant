@@ -1,6 +1,5 @@
-# Next Up — Clear the photos and ratings enrichment doubled
+# Next Up — nothing dispatched
 
-**Slices:** effort `enrichment-duplicates-cleanup`
-**Briefs:** [docs/efforts/enrichment-duplicates-cleanup.md](efforts/enrichment-duplicates-cleanup.md)
-**Done when:** per the brief
+Nothing dispatched.
+
 **Owed:** see [device-passes.md](device-passes.md)
