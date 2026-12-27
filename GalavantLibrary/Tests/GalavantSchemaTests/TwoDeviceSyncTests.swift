@@ -134,26 +134,27 @@ struct TwoDeviceSyncTests {
     let ideaID = w.idea.id
     let ids = (0..<3).map { _ in UUID() }.sorted { $0.uuidString < $1.uuidString }
     let ratingIDs = (0..<3).map { _ in UUID() }.sorted { $0.uuidString < $1.uuidString }
-    try await Self.at(30) {
-      try await w.ipad.database.write { db in
-        for (index, id) in ids.enumerated() {
-          let photo = ImageAsset(id: id, ideaID: ideaID, display: Data([1]), thumbnail: Data([2]),
-            sourceURL: "https://example.com/photo", sortRank: index, isHeader: index == 2)
-          try ImageAsset.insert { photo }.execute(db)
-          let rating = IdeaEvaluation(id: ratingIDs[index], travelPartyID: w.party, ideaID: ideaID,
-            sourceName: "Guide", kind: .stars, nativeValueText: "Three", nativeDisplay: "★★★",
-            recordedAt: Date(timeIntervalSince1970: 0), confidence: .official, staleness: .current,
-            summary: index == 2 ? "Details" : nil)
-          try IdeaEvaluation.insert { rating }.execute(db)
+    for device in [w.ipad, w.phone] {
+      try await Self.at(30) {
+        try await device.database.write { db in
+          for (index, id) in ids.enumerated() {
+            let photo = ImageAsset(id: id, ideaID: ideaID, display: Data([1]), thumbnail: Data([2]),
+              sourceURL: "https://example.com/photo", sortRank: index, isHeader: index == 2)
+            try ImageAsset.insert { photo }.execute(db)
+            let rating = IdeaEvaluation(id: ratingIDs[index], travelPartyID: w.party, ideaID: ideaID,
+              sourceName: "Guide", kind: .stars, nativeValueText: "Three", nativeDisplay: "★★★",
+              recordedAt: Date(timeIntervalSince1970: 0), confidence: .official, staleness: .current,
+              summary: index == 2 ? "Details" : nil)
+            try IdeaEvaluation.insert { rating }.execute(db)
+          }
         }
       }
     }
-    try await Self.at(40) { try await Self.sync(w.ipad, w.phone) }
-    try await Self.at(50) {
-      _ = try await w.ipad.database.write { db in try EnrichmentCleanup.run(in: db) }
-    }
-    try await Self.at(51) {
-      _ = try await w.phone.database.write { db in try EnrichmentCleanup.run(in: db) }
+    for device in [w.ipad, w.phone] {
+      try await Self.at(50) {
+        let counts = try await device.database.write { db in try EnrichmentCleanup.run(in: db) }
+        #expect(counts.photos == 2 && counts.evaluations == 2)
+      }
     }
     try await Self.at(60) { try await Self.sync(w.ipad, w.phone) }
     for device in [w.ipad, w.phone] {
@@ -168,22 +169,34 @@ struct TwoDeviceSyncTests {
       let counts = try await device.database.write { db in try EnrichmentCleanup.run(in: db) }
       #expect(counts.photos == 0 && counts.evaluations == 0)
     }
-    // A device with only a subset of the copies still retains a survivor.
+    // The phone has two copies of a new photo; the iPad has only the survivor.
+    let subsetID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
     try await Self.at(70) {
-      try await w.phone.database.write { db in
-        try ImageAsset.insert {
-          ImageAsset(id: UUID(), ideaID: ideaID, display: Data([1]), thumbnail: Data([2]),
-            sourceURL: "https://example.com/photo")
-        }.execute(db)
-        _ = try EnrichmentCleanup.run(in: db)
+      for device in [w.ipad, w.phone] {
+        try await device.database.write { db in
+          try ImageAsset.insert {
+            ImageAsset(id: subsetID, ideaID: ideaID, display: Data([1]), thumbnail: Data([2]),
+              sourceURL: "https://example.com/other")
+          }.execute(db)
+          if device === w.phone {
+            try ImageAsset.insert {
+              ImageAsset(id: UUID(), ideaID: ideaID, display: Data([1]), thumbnail: Data([2]),
+                sourceURL: "https://example.com/other")
+            }.execute(db)
+          }
+        }
       }
+      let counts = try await w.phone.database.write { db in try EnrichmentCleanup.run(in: db) }
+      #expect(counts.photos == 1)
+      let retained = try await w.phone.database.read { db in try ImageAsset.find(subsetID).fetchOne(db) }
+      #expect(retained != nil)
     }
     try await Self.at(80) { try await Self.sync(w.ipad, w.phone) }
     for device in [w.ipad, w.phone] {
       let photos = try await device.database.read { db in
         try ImageAsset.where { $0.ideaID.eq(ideaID) }.fetchAll(db)
       }
-      #expect(photos.count == 1)
+      #expect(photos.filter { $0.sourceURL == "https://example.com/other" }.map(\.id) == [subsetID])
     }
   }
 

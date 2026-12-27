@@ -50,4 +50,28 @@ struct EnrichmentCleanupTests {
     #expect(empty.photos.isEmpty && empty.deletedPhotos.isEmpty)
     #expect(empty.evaluations.isEmpty && empty.deletedEvaluations.isEmpty)
   }
+  @Test func preservesPickedCoverWhenDuplicateRankChanges() {
+    let idea = id(100)
+    let photos: [EnrichmentCleanup.Photo] = [
+      .init(id: id(1), ideaID: idea, sourceURL: nil, sortRank: 1, isHeader: true),
+      .init(id: id(2), ideaID: idea, sourceURL: "a", sortRank: 3, isHeader: true),
+      .init(id: id(3), ideaID: idea, sourceURL: "a", sortRank: 0, isHeader: false),
+    ]
+    let plan = EnrichmentCleanup.plan(photos: photos, evaluations: [])
+    #expect(plan.deletedPhotos == [id(3)])
+    #expect(plan.photos.first(where: { $0.id == id(1) }) == nil)
+    #expect(plan.photos.first(where: { $0.id == id(2) })?.isHeader == false)
+    #expect(plan.photos.first(where: { $0.id == id(2) })?.sortRank == 0)
+  }
+
+  @Test func collapsesTwoCopies() {
+    let photos: [EnrichmentCleanup.Photo] = [
+      .init(id: id(2), ideaID: id(100), sourceURL: "a", sortRank: 1, isHeader: false),
+      .init(id: id(1), ideaID: id(100), sourceURL: "a", sortRank: 0, isHeader: false),
+    ]
+    let plan = EnrichmentCleanup.plan(photos: photos, evaluations: [])
+    #expect(plan.deletedPhotos == [id(2)])
+    #expect(plan.photos.isEmpty)
+  }
+
 }

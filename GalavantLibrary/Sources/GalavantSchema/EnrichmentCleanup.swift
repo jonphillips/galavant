@@ -56,6 +56,7 @@ public enum EnrichmentCleanup {
     }
     var remainingPhotos = Dictionary(uniqueKeysWithValues: photos.map { ($0.id, $0) })
     var deletedPhotos: [UUID] = []
+    var photoSurvivors: [UUID: UUID] = [:]
     for group in photoGroups.values {
       let converged = group.convergingByKey { _ in true }
       guard var kept = converged.survivors.first, !converged.losers.isEmpty else { continue }
@@ -63,18 +64,24 @@ public enum EnrichmentCleanup {
       kept.isHeader = group.contains(where: \.isHeader)
       remainingPhotos[kept.id] = kept
       for loser in converged.losers {
+        photoSurvivors[loser.id] = kept.id
         remainingPhotos[loser.id] = nil
         deletedPhotos.append(loser.id)
       }
     }
-    for group in Dictionary(grouping: remainingPhotos.values, by: \.ideaID).values {
+    // Preserve the cover currently shown before changing ranks on duplicate groups.
+    for group in Dictionary(grouping: photos, by: \.ideaID).values {
       let headers = group.filter(\.isHeader).sorted {
         $0.sortRank == $1.sortRank ? $0.id.uuidString < $1.id.uuidString : $0.sortRank < $1.sortRank
       }
+      guard let first = headers.first else { continue }
+      let headerID = photoSurvivors[first.id] ?? first.id
       for header in headers.dropFirst() {
-        var changed = header
-        changed.isHeader = false
-        remainingPhotos[header.id] = changed
+        let survivorID = photoSurvivors[header.id] ?? header.id
+        if survivorID != headerID, var changed = remainingPhotos[survivorID] {
+          changed.isHeader = false
+          remainingPhotos[survivorID] = changed
+        }
       }
     }
 
