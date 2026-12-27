@@ -784,6 +784,39 @@ import Testing
     #expect(second.localState == first.localState)
   }
 
+  @Test func linkedAllDayEventKeepsItsDayOnSecondRefresh() {
+    let idea = Idea(id: UUID(), name: "Dinner", mapItemIdentifier: "maps-dinner")
+    let stop = stop(idea: idea, day: 2)
+    let start = calendar.date(from: DateComponents(year: 2026, month: 8, day: 2))!
+    let next = calendar.date(byAdding: .day, value: 1, to: start)!
+    let last = calendar.date(byAdding: .day, value: 2, to: start)!
+    func candidates(end: Date) -> [CalendarReconciliationCandidate] {
+      let event = CalendarObservedEvent(
+        id: "all-day", eventIdentifier: "all-day", externalIdentifier: "server-all-day",
+        title: "Dinner", temporal: .allDay(from: start, to: end, calendar: calendar),
+        calendarTitle: "Family")
+      return CalendarReconciliation.candidates(
+        for: [ingestedEvent(event: event, matchedPlace: CalendarMatchedPlace(
+          name: idea.name, mapItemIdentifier: idea.mapItemIdentifier))],
+        trip: trip(), plan: plan([stop], ideas: [idea]))
+    }
+    let old = CalendarReconciliation.automaticPlan(
+      candidates: candidates(end: next), localState: CalendarReconciliationLocalState(),
+      observedAt: .distantPast, makeHistoryID: UUID.init)
+    let corrected = candidates(end: last.addingTimeInterval(-1))
+    let updated = CalendarReconciliation.automaticPlan(
+      candidates: corrected, localState: old.localState,
+      observedAt: .distantPast, makeHistoryID: UUID.init)
+    #expect(updated.applications.map(\.stopID) == [stop.id])
+    #expect(updated.applications.map(\.dayNumber) == [2])
+    #expect(updated.localState.linkedStops.first?.commitment != old.localState.linkedStops.first?.commitment)
+    let second = CalendarReconciliation.automaticPlan(
+      candidates: corrected, localState: updated.localState,
+      observedAt: .distantFuture, makeHistoryID: UUID.init)
+    #expect(second.applications.isEmpty)
+    #expect(second.localState == updated.localState)
+  }
+
   @Test func linkedEventMovingDaysUpdatesWithoutRematchingByDay() {
     let frenchLaundry = Idea(id: UUID(), name: "The French Laundry", mapItemIdentifier: "maps-french-laundry")
     let stop = stop(idea: frenchLaundry, day: 1)

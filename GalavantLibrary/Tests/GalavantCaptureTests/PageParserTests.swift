@@ -275,6 +275,31 @@ import Testing
     #expect(page.isEmpty)
   }
 
+  @Test func curlyApostropheSurvivesValidJSONLD() {
+    let page = PageParser.parse(html: """
+      <script type="application/ld+json">{"@type":"Restaurant","name":"L’Artusi"}</script>
+      """)
+    #expect(page.title == "L’Artusi")
+  }
+
+  @Test func jsonLDNamesDecodeHTMLEntities() {
+    let page = PageParser.parse(html: """
+      <script type="application/ld+json">{"@type":"Restaurant","name":"Fish &amp; Chips","url":"https://example.com/?a=1&copy=2"}</script>
+      """)
+    #expect(page.title == "Fish & Chips")
+    let node = JSONLD.parse(#"{"url":"https://example.com/?a=1&copy=2","nested":["A &amp; B"]}"#) as? [String: Any]
+    #expect(node?["url"] as? String == "https://example.com/?a=1&copy=2")
+    #expect(node?["nested"] as? [String] == ["A & B"])
+    let url = JSONLD.parse(#"{"url":"https://example.com/?a=1&copy-id=2"}"#) as? [String: Any]
+    #expect(url?["url"] as? String == "https://example.com/?a=1&copy-id=2")
+  }
+
+  @Test func invalidJSONLDUsesLegacyCleanup() {
+    let node = JSONLD.parse(#"{"@type":"Restaurant", “"name":"Cafe"}"#) as? [String: Any]
+    #expect(node?["name"] as? String == "Cafe")
+    #expect(JSONLD.parse("{broken") == nil)
+  }
+
   @Test("Malformed JSON-LD is skipped, not fatal; other layers still parse")
   func malformedJSONLDIsTolerated() {
     let page = PageParser.parse(html: Fixtures.brokenJSONLDWithOG)

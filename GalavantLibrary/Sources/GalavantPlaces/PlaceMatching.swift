@@ -142,10 +142,12 @@ public enum PlaceMatching {
   /// Split on whitespace and punctuation (keeping apostrophes inside words),
   /// lowercased, blanks dropped. V1's `galavantSeparatorSet`.
   static func words(in string: String) -> [String] {
+    // Curly and straight apostrophes match each other.
+    let normalized = string.replacingOccurrences(of: "’", with: "'")
+      .replacingOccurrences(of: "‘", with: "'")
     var separators = CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters)
     separators.remove("'")
-    separators.remove("\u{2019}")  // curly apostrophe
-    return string
+    return normalized
       .components(separatedBy: separators)
       .map { $0.lowercased() }
       .filter { !$0.isEmpty }

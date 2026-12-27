@@ -194,7 +194,7 @@ struct TripCanvasMapView: View {
         Annotation(resolved.content.title, coordinate: coordinate, anchor: .bottom) {
           SequencePin(
             number: index + 1,
-            color: color,
+            style: .day(day.number),
             selected: model.canvasSelectedStopID == resolved.id
           )
         }

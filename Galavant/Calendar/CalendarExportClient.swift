@@ -91,9 +91,10 @@ extension CalendarExportClient: DependencyKey {
     )
   }()
 
-  private static func apply(_ item: CalendarExportItem, to event: EKEvent) {
+  static func apply(_ item: CalendarExportItem, to event: EKEvent) {
     event.title = item.title
     event.notes = item.notes
+    event.isAllDay = false
     event.startDate = item.start
     event.endDate = item.end
     event.isAllDay = item.isAllDay
@@ -202,17 +203,7 @@ extension CalendarObservedEvent {
     calendar: Calendar
   ) -> CalendarEventTime {
     if event.isAllDay {
-      let start = CalendarCivilDate(startDate, calendar: calendar)
-      var endExclusive = CalendarCivilDate(endDate, calendar: calendar)
-      // EventKit feeds can report an inclusive final day (or the same midnight
-      // for a one-day event). Normalize both forms before the pure core rejects
-      // the range as empty.
-      if endExclusive <= start {
-        endExclusive = start.adding(days: 1)!
-      }
-      return .allDay(
-        start: start,
-        endExclusive: endExclusive)
+      return .allDay(from: startDate, to: endDate, calendar: calendar)
     }
     if let timeZone = event.timeZone {
       return .absolute(start: startDate, end: endDate, timeZone: timeZone)

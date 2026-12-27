@@ -10,6 +10,15 @@ import Testing
 /// recognizers must return nothing). Parsed through `PageParser` end-to-end so the
 /// wiring into `ParsedPage.evaluations` is covered too.
 @Suite struct EvaluationRecognizerTests {
+  @Test func aggregateRatingKeepsCurlyApostropheInSource() {
+    let page = PageParser.parse(html: """
+      <script type="application/ld+json">
+      {"@type":"Restaurant","publisher":{"name":"D’Art Guide"},"aggregateRating":{"ratingValue":4}}
+      </script>
+      """)
+    #expect(page.evaluations.first?.sourceName == "D’Art Guide")
+  }
+
   // MARK: Michelin — the headline done-when
 
   private static let michelinThreeStar = """

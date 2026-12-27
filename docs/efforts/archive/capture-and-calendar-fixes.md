@@ -5,7 +5,7 @@ Summary: Captured names keep their apostrophes and ampersands, all-day calendar 
 
 Takes `docs/bugs.md` **curly-quotes**, **json-ld-entities**, **guide-rating-charset**, **all-day-last-day**,
 **calendar-place-moves-visit**, **share-button-participant** and **day-10-pin**.
-Related: [2026-12-24 bug hunt](../reviews/2026-12-24-bug-hunt.md), ADR-0023 (guide ratings), ADR-0004 (repeat visits).
+Related: [2026-12-24 bug hunt](../../reviews/2026-12-24-bug-hunt.md), ADR-0023 (guide ratings), ADR-0004 (repeat visits).
 
 Seven small fixes that share no code. One commit each.
 

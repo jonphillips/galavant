@@ -77,6 +77,7 @@ import Testing
   @Test("Apostrophes stay inside words")
   func apostrophes() {
     #expect(PlaceMatching.words(in: "Joe's Café") == ["joe's", "café"])
+    #expect(PlaceMatching.words(in: "L’Artusi L‘Artusi") == ["l'artusi", "l'artusi"])
   }
 
   // MARK: Scoring
