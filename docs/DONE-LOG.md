@@ -3,6 +3,17 @@
 History, newest first. The PR that completes a dispatch adds its entry naming its branch
 (jon-platform ADR-0005 D5). No dispatch reads this file.
 
+## 2026-12-27 — Overlapping device passes folded, 21 to 18 (plan PR `plan/trip-header-credit`)
+
+- **Result:** Three owed passes are folded into others that use the same screens or the same moment. No check was dropped.
+  - **CloudSyncKit SQLiteData upgrade** is in **enrichment-duplicates-cleanup**: both start before an update.
+  - **shared-package-adoption S1** and **S2** are one line, which also takes the L'Artusi step from
+    **capture-and-calendar-fixes**.
+  - **day-design-writes-in-place** is in **one-row-per-slot**, now run with Wendy's phone. Its comparison of two real
+    trips is in **Trips match on every device**.
+  - No feel gate has reached 21 days. The run sheet now covers all 18 lines.
+- **Verification:** docs only.
+
 ## 2026-12-27 — Clear the photos and ratings enrichment doubled (`effort/enrichment-duplicates-cleanup`)
 
 - **Result:** Launch cleanup converges duplicate sourced photos and ratings, preserving metadata and the displayed cover where available. Added regression coverage for party convergence, cleanup and refetch.

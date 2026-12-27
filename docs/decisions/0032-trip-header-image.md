@@ -118,6 +118,13 @@ production key in good standing.
 - **ADR-0006 (no version suffixes; flat Trip columns):** header fields are flat columns on
   `Trip`, plainly named.
 
+## Amendment, 2026-12-27: the URL column carries the credit
+
+Sync merges each column on its own, so two offline picks could show one photo with the other's credit. `headerImageURL`
+now stores the photo's URL plus a fragment holding the color, name and username, and that column alone decides what the
+header shows. The other three columns are still written, for older builds, and are read only when the URL has no
+fragment. Still no new table or column. Brief: [trip-header-credit](../efforts/trip-header-credit.md).
+
 ## Consequences
 
 - **GalavantSchema:** four optional columns on `Trip` (additive; no migration friction with
