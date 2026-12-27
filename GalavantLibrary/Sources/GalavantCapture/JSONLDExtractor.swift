@@ -176,5 +176,4 @@ enum JSONLDExtractor {
       return []
     }
   }
-
 }

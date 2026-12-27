@@ -149,6 +149,32 @@ import Testing
     }
   }
 
+  @Test func calendarPlacementReschedulesASkippedStopOnTheSameDay() async throws {
+    try await withDependencies {
+      try $0.bootstrapDatabase()
+      $0.uuid = .incrementing
+    } operation: {
+      @Dependency(\.defaultDatabase) var database
+      try await database.write { db in
+        let trip = try Trip.create(name: "Trip", lengthInDays: 5, in: db)
+        let skipped = try TripIdea.add(Self.place, newIdeaID: UUID(), toDay: 2, of: trip.id, in: db)
+        try TripIdea.markSkipped(stopID: skipped, in: db)
+        let placed = try TripIdea.add(Self.place, newIdeaID: UUID(), toDay: 2, of: trip.id, in: db)
+        #expect(placed == skipped)
+        #expect(try TripIdea.find(placed).fetchOne(db)?.status == .scheduled)
+        #expect(try TripIdea.find(placed).fetchOne(db)?.dayNumber == 2)
+
+        // A stop still on the itinerary wins over a skipped one.
+        try TripIdea.markSkipped(stopID: skipped, in: db)
+        let ideaID = try #require(TripIdea.find(skipped).fetchOne(db)?.ideaID)
+        let current = try TripIdea.repeatScheduled(ideaID: ideaID, into: trip.id, on: .day(2), in: db)
+        let reused = try TripIdea.add(Self.place, newIdeaID: UUID(), toDay: 2, of: trip.id, in: db)
+        #expect(reused == current.id)
+        #expect(try TripIdea.find(skipped).fetchOne(db)?.status == .skipped)
+      }
+    }
+  }
+
   nonisolated private static let place = Place(
     id: UUID(uuidString: "00000000-0000-0000-0000-0000000000B2")!,
     name: "Noma",

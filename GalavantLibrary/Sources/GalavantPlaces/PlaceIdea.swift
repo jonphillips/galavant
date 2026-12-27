@@ -39,7 +39,10 @@ extension TripIdea {
     let allStops = tripStops.filter { $0.ideaID == ideaID }
     let stops = TripIdea.effectiveActiveEntries(tripStops).filter { $0.ideaID == ideaID }
       .sorted { $0.id.uuidString < $1.id.uuidString }
-    if let stop = stops.first(where: { $0.dayNumber == day && !linkedStopIDs.contains($0.id) }) {
+    let sameDay = stops.filter { $0.dayNumber == day && !linkedStopIDs.contains($0.id) }
+    if let stop = sameDay.first(where: { $0.status == .scheduled }) ?? sameDay.first {
+      // A skipped or done stop keeps its day but is off the itinerary, so put it back.
+      if stop.status != .scheduled { try schedule(.day(day), stopID: stop.id, in: db) }
       return stop.id
     }
     if let stop = stops.first(where: { $0.dayNumber == nil && !linkedStopIDs.contains($0.id) }) {

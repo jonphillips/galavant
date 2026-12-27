@@ -1,6 +1,6 @@
 import Dependencies
-import EventKit
 import DependenciesTestSupport
+import EventKit
 import Foundation
 import GalavantPlaces
 import GalavantSchema
