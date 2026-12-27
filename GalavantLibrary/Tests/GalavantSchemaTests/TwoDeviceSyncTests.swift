@@ -200,6 +200,49 @@ struct TwoDeviceSyncTests {
     }
   }
 
+  @Test func cleanupOnADeviceMissingTheLowestCopyStillConverges() async throws {
+    let w = try await Self.makeWorld()
+    let ideaID = w.idea.id
+    let ids = (1...3).map { UUID(uuidString: "00000000-0000-0000-0000-00000000000\($0)")! }
+    func insert(_ id: UUID, on device: Device) async throws {
+      try await device.database.write { db in
+        try ImageAsset.insert {
+          ImageAsset(id: id, ideaID: ideaID, display: Data([1]), thumbnail: Data([2]),
+            sourceURL: "https://example.com/photo", isHeader: true)
+        }.execute(db)
+      }
+    }
+    func photos(on device: Device) async throws -> [ImageAsset] {
+      try await device.database.read { db in try ImageAsset.where { $0.ideaID.eq(ideaID) }.fetchAll(db) }
+    }
+    // Both devices hold the two higher copies. Only the iPad has the lowest, not sent yet.
+    try await Self.at(30) {
+      for id in ids.dropFirst() { try await insert(id, on: w.ipad) }
+      try await Self.sync(w.ipad, w.phone)
+    }
+    try await Self.at(40) { try await insert(ids[0], on: w.ipad) }
+    #expect(Set(try await photos(on: w.phone).map(\.id)) == Set(ids.dropFirst()), "setup: the phone's subset")
+
+    try await Self.at(50) {
+      _ = try await w.phone.database.write { db in try EnrichmentCleanup.run(in: db) }
+    }
+    #expect(try await photos(on: w.phone).map(\.id) == [ids[1]])
+    try await Self.at(60) { try await Self.sync(w.ipad, w.phone) }
+    for device in [w.ipad, w.phone] {
+      #expect(Set(try await photos(on: device).map(\.id)) == Set(ids.prefix(2)))
+    }
+
+    try await Self.at(70) {
+      _ = try await w.ipad.database.write { db in try EnrichmentCleanup.run(in: db) }
+      try await Self.sync(w.ipad, w.phone)
+    }
+    for device in [w.ipad, w.phone] {
+      let kept = try await photos(on: device)
+      #expect(kept.map(\.id) == [ids[0]])
+      #expect(kept.first?.isHeader == true)
+    }
+  }
+
   @Test func control_columnMergeWorksWhenNoFormIsOpen() async throws {
     let w = try await Self.makeWorld()
     let id = w.idea.id
