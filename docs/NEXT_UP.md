@@ -1,6 +1,6 @@
-# Next Up — Captured names, all-day events, and three small fixes
+# Next Up — Clear the photos and ratings enrichment doubled
 
-**Slices:** effort `capture-and-calendar-fixes`
-**Briefs:** [docs/efforts/capture-and-calendar-fixes.md](efforts/capture-and-calendar-fixes.md)
+**Slices:** effort `enrichment-duplicates-cleanup`
+**Briefs:** [docs/efforts/enrichment-duplicates-cleanup.md](efforts/enrichment-duplicates-cleanup.md)
 **Done when:** per the brief
 **Owed:** see [device-passes.md](device-passes.md)

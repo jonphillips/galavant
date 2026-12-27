@@ -14,7 +14,6 @@ folder listing and `DONE-LOG.md` cover it. A parked brief also gets a candidate 
 
 | Brief | Implements | Status |
 | --- | --- | --- |
-| [capture-and-calendar-fixes](capture-and-calendar-fixes.md) | seven small bugs, plus the all-day export bug | Ready |
 | [enrichment-duplicates-cleanup](enrichment-duplicates-cleanup.md) | bugs: enrichment-duplicates-remain | Ready |
 
 **Authoring a brief:** add its entry here in the same change (index at creation), give it a

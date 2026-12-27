@@ -3,6 +3,13 @@
 History, newest first. The PR that completes a dispatch adds its entry naming its branch
 (jon-platform ADR-0005 D5). No dispatch reads this file.
 
+## 2026-12-27 — Captured names, all-day events, and three small fixes (`effort/capture-and-calendar-fixes`)
+
+- **Result:** Preserved punctuation and entities in captured names, corrected page decoding and all-day calendar ranges, and kept separate visits on their original days. Restricted sharing controls to the owner and improved day pin contrast.
+- **Verification:** Ran against 93f64b0 (pushed to origin/effort/capture-and-calendar-fixes). Passed: scripts/app-tests; xcodebuild test -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile -only-testing:GalavantTests; scripts/check-drift.sh; xcodebuild build-for-testing -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO; swift test --package-path GalavantMCP; swift test --package-path GalavantLibrary; swiftlint lint --strict. Failed: none. 792 package tests and 113 app tests passed, with 13 and 1 known issues respectively. Lint and test builds passed.
+- **Waits:** 16 polls (0 short), 1.5M of 9.3M input
+- **Owed:** capture-and-calendar-fixes's device gate, in [device-passes.md](device-passes.md).
+
 ## 2026-12-26 — One row per day, idea and photo (`effort/one-row-per-slot`)
 
 - **Result:** Reconcile day regions and pulled ideas by stable IDs, replace photos and manual ratings as whole rows, and retire the rationale backfill.
