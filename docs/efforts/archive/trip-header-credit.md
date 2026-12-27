@@ -1,10 +1,10 @@
 # Effort — A trip's header photo keeps its own credit
 
-Status: Ready
-Summary: When two people pick a trip's header photo at the same time, the photo that wins shows its own photographer. No schema change.
+Status: Retired 2026-12-27, not built. Jon: "I don't care about this bug."
+Summary: Dropped, not built. It would have kept the right photographer on a header photo when two people pick one at the same time while offline.
 
-Takes `docs/bugs.md` **trip-header-credit-merge**. Implements the 2026-12-27 amendment to
-[ADR-0032](../decisions/0032-trip-header-image.md).
+Takes `docs/bugs.md` **trip-header-credit-merge**. Retired by the accepted limitation in
+[ADR-0032](../../decisions/0032-trip-header-image.md).
 
 ## Why
 
