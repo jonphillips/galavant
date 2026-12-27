@@ -8,6 +8,7 @@ struct AppContainer: View {
   @State private var chatInbox = ChatInboxModel()
   @State private var browserModel = BrowserScreenModel()
   @State private var visitedRollupModel = VisitedRollupModel()
+  @State private var enrichmentCleanupModel = EnrichmentCleanupModel()
   @Environment(\.prefersTabNavigation) private var prefersTabNavigation
   @Environment(\.scenePhase) private var scenePhase
   /// Where this scene was, mirrored from the router so it survives iPadOS killing
@@ -84,6 +85,7 @@ struct AppContainer: View {
       }
     }
     .task {
+      await enrichmentCleanupModel.run()
       await visitedRollupModel.run()
       await chatInbox.prepare()
     }

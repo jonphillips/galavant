@@ -274,6 +274,16 @@ import UniformTypeIdentifiers
       }
       #expect(firstImages.count == 2)
 
+      // Old builds could store the same URL under a random ID.
+      let original = try #require(firstImages.first)
+      try await database.write { db in
+        try ImageAsset.insert {
+          ImageAsset(id: UUID(uuidString: "FFFFFFFF-FFFF-4FFF-BFFF-FFFFFFFFFFFF")!,
+            ideaID: ideaID, display: original.display, thumbnail: original.thumbnail,
+            sourceURL: original.sourceURL, sortRank: original.sortRank)
+        }.execute(db)
+        _ = try EnrichmentCleanup.run(in: db)
+      }
       let manualHeaderID = try #require(firstImages.last?.id)
       try await database.write { db in
         try ImageAsset.setHeader(manualHeaderID, ideaID: ideaID, in: db)
