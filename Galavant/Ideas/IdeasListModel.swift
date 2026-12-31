@@ -271,7 +271,7 @@ final class IdeasListModel {
     interests.convergingByKey { [$0.ideaID, $0.plannerID] }.survivors
   }
 
-  var standingByIdea: [Idea.ID: MatchStanding] {
+  private var standingByIdea: [Idea.ID: MatchStanding] {
     Dictionary(grouping: convergedInterests.filter { $0.level != nil }, by: \.ideaID)
       .mapValues { Interest.standing($0.map(\.level)) }
   }
@@ -437,7 +437,7 @@ final class IdeasListModel {
 extension IdeasListModel {
   /// The active trip's display stages, derived once for consumers that filter a
   /// batch of ideas (rather than rescanning every TripIdea for every idea).
-  var activeTripStagesByIdea: [Idea.ID: TripPullStage] {
+  private var activeTripStagesByIdea: [Idea.ID: TripPullStage] {
     guard let tripID = activeTripID else { return [:] }
     var result: [Idea.ID: TripPullStage] = [:]
     var seenIdeaIDs: Set<Idea.ID> = []

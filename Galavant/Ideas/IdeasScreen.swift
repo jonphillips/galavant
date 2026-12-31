@@ -384,26 +384,26 @@ struct IdeasScreen: View {
     let lookups = model.rowLookups
     return List {
       ForEach(model.filteredIdeas(using: tagIndex)) { idea in
-        if let row = lookups.rows[idea.id] {
-          IdeaRow(
-            idea: idea,
-            headerThumbnail: row.headerThumbnail,
-            evaluation: row.evaluation,
-            tagNames: tagIndex.names(for: idea.id),
-            interests: row.interests,
-            isMatch: row.isMatch,
-            myInterest: row.myInterest,
-            tripAccessory: tripAccessory(row.trip, for: idea),
-            onTap: {
-              focusedIdeaID = idea.id
-              model.ideaTapped(idea)
-            },
-            onSetInterest: { model.setMyInterest($0, for: idea) }
-          )
+        // No `if let` here: a row that might be missing makes List build every row to count them.
+        let row = lookups.rows[idea.id] ?? IdeaRowLookups.Row()
+        IdeaRow(
+          idea: idea,
+          headerThumbnail: row.headerThumbnail,
+          evaluation: row.evaluation,
+          tagNames: tagIndex.names(for: idea.id),
+          interests: row.interests,
+          isMatch: row.isMatch,
+          myInterest: row.myInterest,
+          tripAccessory: tripAccessory(row.trip, for: idea),
+          onTap: {
+            focusedIdeaID = idea.id
+            model.ideaTapped(idea)
+          },
+          onSetInterest: { model.setMyInterest($0, for: idea) }
+        )
         .id(idea.id)
         .listRowBackground(
           focusedIdeaID == idea.id ? Color.accentColor.opacity(0.15) : nil)
-        }
       }
       .onDelete { model.deleteIdeas(model.filteredIdeas(using: tagIndex), at: $0) }
     }

@@ -13,7 +13,7 @@ struct IdeaRowLookups {
     var interests: [(planner: Planner, level: Interest?)] = []
     var isMatch = false
     var myInterest: Interest?
-    var trip: Trip
+    var trip = Trip.badge(nil)
   }
 
   var rows: [Idea.ID: Row]
