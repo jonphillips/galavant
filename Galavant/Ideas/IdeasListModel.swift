@@ -143,26 +143,6 @@ final class IdeasListModel {
     let thumbnail: Data
   }
 
-  /// Header thumbnail bytes per idea, for the cell's leading image.
-  var headerThumbnailByIdea: [Idea.ID: Data] {
-    Dictionary(headerThumbs.map { ($0.ideaID, $0.thumbnail) }, uniquingKeysWith: { first, _ in first })
-  }
-
-  /// The one accolade to headline on each idea's row (dogfood #3), keyed by idea.
-  /// Grouped once from the pool's evaluations so the row lookup is O(1); ideas with
-  /// no evaluation simply don't appear.
-  var headlineEvaluationByIdea: [Idea.ID: IdeaEvaluation] {
-    let known = Set(ideas.map(\.id))
-    let byIdea = Dictionary(grouping: evaluations, by: \.ideaID)
-    var result: [Idea.ID: IdeaEvaluation] = [:]
-    for (ideaID, evals) in byIdea {
-      if let headline = IdeaEvaluation.headline(forIdea: ideaID, from: evals, knownIdeaIDs: known) {
-        result[ideaID] = headline
-      }
-    }
-    return result
-  }
-
   var currentPlanner: Planner? {
     guard let id = UUID(uuidString: currentPlannerIDString) else { return nil }
     return planners.first { $0.id == id }
@@ -287,23 +267,8 @@ final class IdeasListModel {
   /// Logical duplicates can arrive when two devices insert the same planner's
   /// opinion offline. Reads converge without mutating; `IdeaInterest.set` owns
   /// loser cleanup on the next write (ADR-0008).
-  private var convergedInterests: [IdeaInterest] {
+  var convergedInterests: [IdeaInterest] {
     interests.convergingByKey { [$0.ideaID, $0.plannerID] }.survivors
-  }
-
-  /// Every travel-party planner with their level for an idea (nil = pending),
-  /// name-ordered — but only when *someone* has rated, so a fully-unrated idea
-  /// shows no his/hers row (keeps the firehose quiet while still distinguishing
-  /// Decide Later from pending).
-  func ratingRow(for idea: Idea) -> [(planner: Planner, level: Interest?)] {
-    let byPlanner = Dictionary(
-      uniqueKeysWithValues: convergedInterests
-        .filter { $0.ideaID == idea.id }
-        .map { ($0.plannerID, $0.level) }
-    )
-    let sorted = planners.sorted { $0.displayName < $1.displayName }
-    guard sorted.contains(where: { (byPlanner[$0.id] ?? nil) != nil }) else { return [] }
-    return sorted.map { (planner: $0, level: byPlanner[$0.id] ?? nil) }
   }
 
   private var standingByIdea: [Idea.ID: MatchStanding] {
@@ -311,37 +276,6 @@ final class IdeasListModel {
       .mapValues { Interest.standing($0.map(\.level)) }
   }
 
-  func isMatch(_ idea: Idea) -> Bool { standingByIdea[idea.id] == .match }
-
-  // MARK: - Trip-association badges (cell signal)
-
-  private var tripsByID: [Trip.ID: Trip] {
-    Dictionary(trips.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-  }
-  private var entriesByIdea: [Idea.ID: [TripIdea]] {
-    Dictionary(grouping: tripIdeas.filter { $0.ideaID != nil }, by: { $0.ideaID! })
-  }
-
-  /// The "All"-view badge for an idea: its most-actionable trip association
-  /// (scheduled > upcoming > someday > visited), or nil for a free idea.
-  func tripBadge(for idea: Idea) -> IdeaTripBadge? {
-    IdeaTripBadge.badge(
-      forIdea: idea,
-      entries: entriesByIdea[idea.id] ?? [],
-      tripsByID: tripsByID
-    )
-  }
-
-  /// This idea's status on the active trip. Nil when no capsule is active or it
-  /// isn't pulled.
-  func activeTripStatus(for idea: Idea) -> TripIdeaStatus? {
-    guard let tripID = activeTripID else { return nil }
-    return tripIdeas.first { $0.tripID == tripID && $0.ideaID == idea.id }?.status
-  }
-
-  /// This idea's stage on the active trip in the planner's plain-language terms
-  /// (dogfood) — Consider / Schedule / Scheduled — the Status menu's current
-  /// value. Nil when no capsule is active or the idea isn't on the trip.
   // Region management writes live in IdeasListModel+Taxonomy.swift.
 
   func task() async {
@@ -395,11 +329,6 @@ final class IdeasListModel {
       $currentPlannerIDString.withLock { $0 = planner.id.uuidString }
     }
     destination = nil
-  }
-
-  func myInterest(for idea: Idea) -> Interest? {
-    guard let me = currentPlanner else { return nil }
-    return convergedInterests.first { $0.ideaID == idea.id && $0.plannerID == me.id }?.level
   }
 
   func setMyInterest(_ level: Interest?, for idea: Idea) {
@@ -506,13 +435,6 @@ final class IdeasListModel {
 }
 
 extension IdeasListModel {
-  func activeTripStage(for idea: Idea) -> TripPullStage? {
-    guard let tripID = activeTripID,
-      let entry = tripIdeas.first(where: { $0.tripID == tripID && $0.ideaID == idea.id })
-    else { return nil }
-    return TripPullStage(status: entry.status, dayNumber: entry.dayNumber)
-  }
-
   /// The active trip's display stages, derived once for consumers that filter a
   /// batch of ideas (rather than rescanning every TripIdea for every idea).
   private var activeTripStagesByIdea: [Idea.ID: TripPullStage] {

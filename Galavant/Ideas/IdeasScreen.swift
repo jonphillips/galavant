@@ -285,17 +285,19 @@ struct IdeasScreen: View {
 
   /// The eternal pool shows each idea's derived trip badge; an active-trip
   /// capsule turns the row into a pull/shortlist surface for that trip.
-  private func tripAccessory(for idea: Idea) -> IdeaRow.TripAccessory {
-    if model.activeTripID == nil {
-      return .badge(model.tripBadge(for: idea))
+  private func tripAccessory(_ trip: IdeaRowLookups.Trip, for idea: Idea) -> IdeaRow.TripAccessory {
+    switch trip {
+    case let .badge(badge):
+      return .badge(badge)
+    case let .stage(stage):
+      return .pull(
+        stage: stage,
+        onConsider: { model.considerOnActiveTrip(idea) },
+        onSchedule: { model.scheduleOnActiveTrip(idea) },
+        onUnschedule: { model.unscheduleOnActiveTrip(idea) },
+        onClear: { model.clearFromActiveTrip(idea) }
+      )
     }
-    return .pull(
-      stage: model.activeTripStage(for: idea),
-      onConsider: { model.considerOnActiveTrip(idea) },
-      onSchedule: { model.scheduleOnActiveTrip(idea) },
-      onUnschedule: { model.unscheduleOnActiveTrip(idea) },
-      onClear: { model.clearFromActiveTrip(idea) }
-    )
   }
 
   /// The active-trip launchpad: "All" (the eternal pool) plus a pill per in-play
@@ -379,17 +381,20 @@ struct IdeasScreen: View {
 
   private var ideaRows: some View {
     let tagIndex = model.tagIndex
+    let lookups = model.rowLookups
     return List {
       ForEach(model.filteredIdeas(using: tagIndex)) { idea in
+        // No `if let` here: a row that might be missing makes List build every row to count them.
+        let row = lookups.rows[idea.id] ?? IdeaRowLookups.Row()
         IdeaRow(
           idea: idea,
-          headerThumbnail: model.headerThumbnailByIdea[idea.id],
-          evaluation: model.headlineEvaluationByIdea[idea.id],
+          headerThumbnail: row.headerThumbnail,
+          evaluation: row.evaluation,
           tagNames: tagIndex.names(for: idea.id),
-          interests: model.ratingRow(for: idea),
-          isMatch: model.isMatch(idea),
-          myInterest: model.myInterest(for: idea),
-          tripAccessory: tripAccessory(for: idea),
+          interests: row.interests,
+          isMatch: row.isMatch,
+          myInterest: row.myInterest,
+          tripAccessory: tripAccessory(row.trip, for: idea),
           onTap: {
             focusedIdeaID = idea.id
             model.ideaTapped(idea)

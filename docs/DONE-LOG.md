@@ -3,6 +3,12 @@
 History, newest first. The PR that completes a dispatch adds its entry naming its branch
 (jon-platform ADR-0005 D5). No dispatch reads this file.
 
+## 2026-12-30 — Rating an idea is quick in a big library (`effort/ideas-row-lookups`)
+
+- **Result:** Built row lookups once per redraw and reused header thumbnails in the trip column. Preserved rating and trip projections with regression coverage.
+- **Verification:** Ran against bd0bbe2 (pushed to origin/effort/ideas-row-lookups). Passed: scripts/app-tests; xcodebuild test -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile -only-testing:GalavantTests; scripts/check-drift.sh; xcodebuild build-for-testing -scheme Galavant -destination platform=iOS Simulator,name=iPhone 18 Pro -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile CODE_SIGNING_ALLOWED=NO; swift test --package-path GalavantMCP; swift test --package-path GalavantLibrary; swiftlint lint --strict. Failed: none. 114 app tests passed, including IdeaRowLookupsTests. No device walkthrough was performed.
+- **Waits:** 9 polls (0 short), 0.7M of 3.3M input
+
 ## 2026-12-27 — The header photo credit fix is dropped (plan PR `plan/drop-trip-header-credit`)
 
 - **Result:** Jon chose not to fix **trip-header-credit-merge**. Its brief is archived unbuilt, and ADR-0032 records the

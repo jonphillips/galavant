@@ -23,6 +23,7 @@ struct TripIdeasView: View {
   var body: some View {
     @Bindable var model = model
     let plan = model.plan
+    let headerThumbnails = usesColumn ? model.headerThumbnailByIdea : [:]
     let visibleStopIDs = visibleStopIDs(in: plan)
     // The map-area lens narrows every stage at once; nil means "show everything"
     // (toggle off, or the canvas hasn't settled a camera yet).
@@ -239,14 +240,14 @@ struct TripIdeasView: View {
           .reorderable()
           // Committed but not yet on a day — waiting to be placed on the itinerary.
           ForEach(toBeScheduled) { resolved in
-            scheduledIdeaRow(resolved, visibleStopIDs: visibleStopIDs)
+            scheduledIdeaRow(resolved, visibleStopIDs: visibleStopIDs, headerThumbnails: headerThumbnails)
           }
         }
       }
       if !placedScheduled.isEmpty {
         Section {
           ForEach(placedScheduled) { resolved in
-            scheduledIdeaRow(resolved, visibleStopIDs: visibleStopIDs)
+            scheduledIdeaRow(resolved, visibleStopIDs: visibleStopIDs, headerThumbnails: headerThumbnails)
           }
         } header: {
           HStack(spacing: 6) {
@@ -338,9 +339,10 @@ struct TripIdeasView: View {
   /// freeform stop) from either the To-Be-Scheduled or placed Scheduled section.
   private func scheduledIdeaRow(
     _ resolved: ResolvedStop,
-    visibleStopIDs: Set<TripIdea.ID>
+    visibleStopIDs: Set<TripIdea.ID>,
+    headerThumbnails: [Idea.ID: Data]
   ) -> some View {
-    scheduledRow(resolved)
+    scheduledRow(resolved, thumbnail: resolved.idea.flatMap { headerThumbnails[$0.id] })
       .contentShape(Rectangle())
       .onTapGesture {
         model.tripIdeaRowTapped(resolved, isDrawnOnCanvas: visibleStopIDs.contains(resolved.id))
@@ -365,13 +367,13 @@ struct TripIdeasView: View {
   }
 
   @ViewBuilder
-  private func scheduledRow(_ resolved: ResolvedStop) -> some View {
+  private func scheduledRow(_ resolved: ResolvedStop, thumbnail: Data?) -> some View {
     if usesColumn {
       PlanningRow(
         content: resolved.content,
         note: resolved.entry.inlineNote,
         subtitle: .none,
-        marker: .image(resolved.idea.flatMap { model.headerThumbnailByIdea[$0.id] })
+        marker: .image(thumbnail)
       ) {
         Image(systemName: resolved.idea?.kind?.systemImage ?? "mappin.and.ellipse")
           .foregroundStyle(.secondary)
