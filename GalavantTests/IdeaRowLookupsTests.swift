@@ -31,9 +31,9 @@ struct IdeaRowLookupsTests {
       recordedAt: .now, confidence: .manual, staleness: .current)
     let duplicates = [
       IdeaInterest(id: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
-        ideaID: match.id, plannerID: alex.id, level: .mustDo),
-      IdeaInterest(id: UUID(uuidString: "00000000-0000-0000-0000-000000000002")!,
         ideaID: match.id, plannerID: alex.id, level: .wantToDo),
+      IdeaInterest(id: UUID(uuidString: "00000000-0000-0000-0000-000000000002")!,
+        ideaID: match.id, plannerID: alex.id, level: .mustDo),
     ]
     try await database.write { db in
       try TravelParty.insert { TravelParty.Draft(TravelParty(id: partyID, name: "Test")) }.execute(db)
@@ -76,8 +76,8 @@ struct IdeaRowLookupsTests {
     let rows = model.rowLookups.rows
     let matchRow = try #require(rows[match.id])
     #expect(matchRow.interests.map(\.planner.id) == [alex.id, sam.id])
-    #expect(matchRow.interests.map(\.level) == [.mustDo, .wantToDo])
-    #expect(matchRow.myInterest == .mustDo)
+    #expect(matchRow.interests.map(\.level) == [.wantToDo, .wantToDo])
+    #expect(matchRow.myInterest == .wantToDo)
     #expect(matchRow.isMatch)
     #expect(matchRow.evaluation?.id == star.id)
     if case let .badge(badge) = matchRow.trip {
