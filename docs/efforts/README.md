@@ -9,7 +9,7 @@ brief turns that into an executable plan.
 A live brief's header opens with `Status:` **Designed**, **Ready**, **Dispatched**, or **Blocked**,
 then a one-line `Summary:`. Finished, retired, superseded, and parked briefs live in
 [archive/](archive/) (moved with `jon-platform/scripts/archive-brief`); it has no index, since the
-folder listing and `DONE-LOG.md` cover it. A parked brief also gets a candidate line in
+folder listing covers it. A parked brief also gets a candidate line in
 `open-questions.md`. `jon-platform/scripts/outstanding` prints the live view.
 
 | Brief | Implements | Status |

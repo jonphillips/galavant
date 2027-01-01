@@ -1,12 +1,12 @@
 # Device passes & held gates
 
-Jon's checklist: real-device passes owed by merged work, plus held ops steps and decision gates. `NEXT_UP.md`'s
-**Owed** line points here. The executor never reads this file; it only appends its own gate through `closeout`.
+Jon's checklist: real-device passes owed by merged work, plus held ops steps and decision gates.
+The executor never reads this file; it only appends its own gate through `closeout`.
 
 - **Adding:** `closeout` puts a new gate at the end of **Owed now**, so that list runs oldest to newest. Don't add
   at the top. A gate written before its work lands goes in **Held**.
-- **Clearing:** when a pass clears, the architect or Jon deletes its line and adds a note to `DONE-LOG.md`. Telling
-  the architect what cleared is enough.
+- **Clearing:** when a pass clears, the architect or Jon deletes its line. Telling the architect what
+  cleared is enough.
 - **Held:** waiting on an ops step or on other work. Move a line to **Owed now** when it can be run.
 - **Keeping it short:** jon-platform `agent-collaboration.md` § Device gates. Risk gates stay; feel gates lapse after
   21 days; a later gate replaces an earlier one when it lands; steps that read files are the architect's.
@@ -58,7 +58,7 @@ None.
 The gates above in the order that saves the most time, as four sittings (updated 2026-12-27; it needs a TestFlight
 build newer than 0.2.0-603, which has none of #305–#309). Each step names a gate to run as written above, and says only what the
 order changes. Report a sitting as "all pass", or give the step numbers that didn't, with a screenshot. Steps are
-paragraphs, not a list, so `jon-todo` counts only the gates.
+paragraphs, not a list, so the scripts that count gates see only the gates.
 
 ### 1 · Your iPhone and the iPad (about an hour)
 
