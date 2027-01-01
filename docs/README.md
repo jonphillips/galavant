@@ -17,7 +17,7 @@ Memory (`~/.claude`) never tracks status; it defers here. **GitHub PR state is t
 
 | Surface | Holds | Reader | Update when |
 | --- | --- | --- | --- |
-| **[NEXT_UP.md](NEXT_UP.md)** | Exactly one dispatch (ADR-0005 template, ~300 words, replaced wholesale) | **Executor** (its only planning input); architect | The completing PR advances it in plan order; a plan PR sets it otherwise |
+| **[NEXT_UP.md](NEXT_UP.md)** | Exactly one dispatch (jon-platform ADR-0005 D2), replaced wholesale | **Executor** (its only planning input); architect | The completing PR advances it in plan order; a plan PR sets it otherwise |
 | **[milestones/](milestones/)** | Live milestone build orders only; closed ones (M5, M6, M7 dogfood, M10) are in [milestones/archive/](milestones/archive/) | Architect; executor only via `NEXT_UP.md` | A milestone is planned or a slice lands (ledger tick); it moves to `archive/` once its ledger is ticked and owed gates are in `device-passes.md` |
 | **[efforts/](efforts/)** | Live off-arc briefs (defects, dogfood rounds, features outside a milestone); finished, parked, and retired ones are in [efforts/archive/](efforts/archive/) | Architect; executor only via `NEXT_UP.md` | A brief is written, changes status, or moves to `archive/` |
 | **[open-questions.md](open-questions.md)** | Candidates, designed-but-unscheduled work, parked decisions | Architect, Jon — **never the executor** | Anything is noticed, proposed, or parked |
@@ -25,7 +25,7 @@ Memory (`~/.claude`) never tracks status; it defers here. **GitHub PR state is t
 | **[PROD-CUTOVER.md](PROD-CUTOVER.md)** | The Development → Production cutover runbook (ADR-0049 D3): ops steps, not a dispatch | Jon, architect | A phase is run, or the order changes |
 | **[verification.md](verification.md)** | The standing verification commands and gates | Executor | The pattern changes |
 | **[ROADMAP.md](ROADMAP.md)** | The milestone arc (M0…M10) in order, and what each is for; not status (ADR-0005 D11) | Architect | A milestone is added or its intent changes |
-| **[DONE-LOG.md](DONE-LOG.md)** | Shipped work, newest first; the completing PR adds its entry naming its branch | Humans; no dispatch reads it | Work merges |
+| **[DONE-LOG.md](DONE-LOG.md)** | Shipped work until 2027-01-01, newest first | Humans; no dispatch reads it | Never: the merged PRs are the record now |
 | **[KNOWN-ISSUES.md](KNOWN-ISSUES.md)** | Known bugs, gaps, and unverified-on-device risks | Before assuming something works; triage | A defect/gap is found or fixed |
 
 ## The decision & design surfaces — where "why" lives

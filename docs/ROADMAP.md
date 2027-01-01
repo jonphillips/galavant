@@ -4,7 +4,7 @@
 
 Vertical slices; each milestone ends with something that runs, riskiest unknowns first. This
 file holds the arc's order and intent, not status (jon-platform ADR-0005 D11, D13). What's live
-is `jon-platform/scripts/outstanding`; what shipped, and when, is [DONE-LOG.md](DONE-LOG.md); what
+is `jon-platform/scripts/outstanding`; what shipped is the merged PRs (until 2027, also [DONE-LOG.md](DONE-LOG.md)); what
 Jon still owes is [device-passes.md](device-passes.md). The slice-level history, with the old
 ✅/⏳ markers, is [archive/ROADMAP-2026-10-30.md](archive/ROADMAP-2026-10-30.md).
 
